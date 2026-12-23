@@ -646,7 +646,7 @@ function tabName(k){var n=k==="Us"&&D.love&&D.love.name?nice(D.love.name.split("
 function draw(){
   if(!D){return;}
   var t=now(),i,h="",v;
-  for(i=0;i<TABS.length;i++){h+='<td id="tab'+TABS[i]+'"'+(TABS[i]==="Us"&&D.love.name.length>6?' style="width:'+(D.love.name.split(" ")[0].length>8?18:16)+'%"':"")+' class="'+(TABS[i]===tab?"on":"")+'" onclick="go(\''+TABS[i]+'\')">'+tabName(TABS[i])+'</td>';}
+  for(i=0;i<TABS.length;i++){h+='<td id="tab'+TABS[i]+'"'+(TABS[i]==="Us"&&D.love&&D.love.name.length>6?' style="width:'+(D.love.name.split(" ")[0].length>8?18:16)+'%"':"")+' class="'+(TABS[i]===tab?"on":"")+'" onclick="go(\''+TABS[i]+'\')">'+tabName(TABS[i])+'</td>';}
   if(seen.tabs!==h){$("tr").innerHTML=h;seen.tabs=h;}
   if(tab==="Home"){home(t);return;}
   v=S[tab](t);
