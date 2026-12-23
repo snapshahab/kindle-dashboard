@@ -1,1 +1,1 @@
-{"name":"kindle-dashboard","private":true,"type":"module","dependencies":{"@napi-rs/canvas":"^1.2.1","@vercel/blob":"^2.0.0","adhan":"^4.4.6","node-ical":"^0.27.7","web-push":"^4.0.0"},"devDependencies":{"acorn":"^8.19.2"}}
+{"name":"kindle-dashboard","private":true,"type":"module","dependencies":{"@napi-rs/canvas":"^1.2.1","@vercel/blob":"^2.0.0","@vercel/functions":"^4.0.7","adhan":"^4.4.6","node-ical":"^0.27.7","web-push":"^4.0.0"},"devDependencies":{"acorn":"^8.19.2"}}

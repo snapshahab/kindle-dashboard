@@ -1,5 +1,6 @@
 import { store } from '../store.js';
-import { handle } from '../logic.js';
+import { waitUntil } from '@vercel/functions';
+import { handle, keepCalendar } from '../logic.js';
 import { extras, freeFor } from '../extras.js';
 import { announce } from '../push.js';
 
@@ -18,6 +19,8 @@ const check = () => (health ||= store.read().then(() => 'ok', (e) => {
   return process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? 'error' : 'not connected';
 }));
 
+const ctx = { later: waitUntil, keep: (url, cache) => keepCalendar(store, url, cache) };
+
 export default async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -27,8 +30,8 @@ export default async function (req, res) {
     const r = await handle(store, { method: req.method, cookies: req.headers.cookie, csrf: req.headers['x-kd'] === '1', body: req.body });
     if (r.cookie) res.setHeader('Set-Cookie', r.cookie);
     if (r.notify && r.push) await announce(r.push, r.notify);
-    if (r.state) Object.assign(r.body, await extras(r.state));
-    if (r.loveState) r.body.free = await freeFor(r.loveState);
+    if (r.state) Object.assign(r.body, await extras(r.state, ctx));
+    if (r.loveState) r.body.free = await freeFor(r.loveState, ctx);
     res.status(r.status).json(r.body);
   } catch (e) {
     console.error(e);

@@ -55,8 +55,8 @@ export function meetingsFrom(ics, now) {
   return out.sort((a, b) => a.s - b.s).slice(0, 14);
 }
 
-async function grab(url, max, whole) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(7000), redirect: whole ? 'error' : 'follow', headers: { 'User-Agent': 'kindle-dashboard (personal reader)' } });
+async function grab(url, max, whole, ms = 7000) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(ms), redirect: whole ? 'error' : 'follow', headers: { 'User-Agent': 'kindle-dashboard (personal reader)' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const dec = new TextDecoder(); let s = '', n = 0;
   for await (const c of r.body) {
@@ -107,20 +107,50 @@ export function busyUntil(meetings, now) {
   const next = m.find((x) => x.s > now);
   return { busy: false, until: next ? next.s : 0 };
 }
-const meetingsNow = async (state, now) => meetingsFrom(await cached('cal ' + state.cal, 5 * 60e3, () => grab(state.cal, 8e6, true)), now);
-export async function freeFor(state, now = Date.now()) {
+// Work calendars can be megabytes and take 10 seconds or more to arrive. So three days of meetings are kept
+// with the rest of the private data, shown at once, and refreshed in the background when they get old.
+const CAL_OLD = 45 * 60e3, jobs = new Map(), failed = new Map();
+export const calDays = (ics, now) => Object.fromEntries([0, 1, 2].map((d) => [dayStart(now + d * DAY), meetingsFrom(ics, now + d * DAY)]));
+function refreshCal(url, now, keep) {
+  if (jobs.has(url)) return jobs.get(url);
+  const job = (async () => {
+    const cache = { at: now, days: calDays(await grab(url, 15e6, true, 40000), now) };
+    memo.set('cal ' + url, cache); failed.delete(url);
+    if (keep) await keep(url, cache).catch((e) => console.warn('calendar copy not kept', e.message || 'busy'));
+    return cache;
+  })().catch((e) => { failed.set(url, Date.now()); console.error('calendar', e.message); throw e; }).finally(() => jobs.delete(url));
+  jobs.set(url, job);
+  return job;
+}
+async function meetingsNow(state, now, ctx = {}) {
+  const url = state.cal, today = dayStart(now), mem = memo.get('cal ' + url), kept = state.calCache;
+  const c = mem && (!kept || mem.at >= kept.at) ? mem : kept, has = c && c.days && c.days[today];
+  const rest = now - (failed.get(url) || 0) < 5 * 60e3;
+  if (has) {
+    if (now - c.at > CAL_OLD && !rest) { const j = refreshCal(url, now, ctx.keep).catch(() => {}); if (ctx.later) ctx.later(j); }
+    return has;
+  }
+  if (rest) throw new Error('Calendar not loading');
+  const job = refreshCal(url, now, ctx.keep);
+  if (ctx.later) ctx.later(job.catch(() => {}));
+  const slow = new Promise((r) => setTimeout(r, 18000, null).unref?.());
+  const got = await Promise.race([job, slow]);
+  if (!got) throw Object.assign(new Error('Still loading'), { loading: true });
+  return got.days[today] || [];
+}
+export async function freeFor(state, ctx, now = Date.now()) {
   // A status set by hand wins over the calendar, and shows even if calendar sharing is off.
   const m = state.busy;
   if (m && m.until > now) return { busy: true, until: m.open ? 0 : m.until, what: m.what };
   if (!state.cal || state.share === false) return null;
-  try { return busyUntil(await meetingsNow(state, now), now); } catch { return null; }
+  try { return busyUntil(await meetingsNow(state, now, ctx), now); } catch { return null; }
 }
 
-export async function extras(state, now = Date.now()) {
+export async function extras(state, ctx, now = Date.now()) {
   const cal = async () => {
     if (!state.cal) return { meetings: [], cal: 'none' };
-    try { return { meetings: await meetingsNow(state, now), cal: 'ok' }; }
-    catch { return { meetings: [], cal: 'error' }; }
+    try { return { meetings: await meetingsNow(state, now, ctx), cal: 'ok' }; }
+    catch (e) { return { meetings: [], cal: e.loading ? 'loading' : 'error' }; }
   };
   const [c, n] = await Promise.all([cal(), news()]);
   return { day: dayStart(now), prayers: prayers(now, state.asr), hijri: hijri(now, state.hj), news: n, ...c };

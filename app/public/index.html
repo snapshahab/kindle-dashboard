@@ -128,7 +128,7 @@ function yday(t){return t.n-Math.round(Date.UTC(t.y,0,1)/864e5);}
 function call(method,data,done){
   var x=new XMLHttpRequest(),over=false;
   function end(st,j){if(over){return;}over=true;clearTimeout(tm);done(st,j);}
-  var tm=setTimeout(function(){end(0,{});try{x.abort();}catch(e){}},25000);
+  var tm=setTimeout(function(){end(0,{});try{x.abort();}catch(e){}},30000);
   x.open(method,"/api/tasks"+(method==="GET"?"?_="+new Date().getTime():""),true);
   if(method==="POST"){x.setRequestHeader("Content-Type","application/json");x.setRequestHeader("X-KD","1");}
   x.onreadystatechange=function(){if(x.readyState===4){var j={};try{j=JSON.parse(x.responseText);}catch(e){}end(x.status,j);}};
@@ -525,7 +525,7 @@ T.habits=function(t){
 T.meet=function(t){
   var m=nextMeeting(t.ms);
   if(m){return tile('<div class="in"><div class="lab">'+(m.s<=t.ms?"Now":"Next")+'</div><b>'+(m.s<=t.ms?"Till "+hm(m.e).slice(0,-3):hm(m.s))+'</b><div class="xs" style="margin-top:.2em">'+esc(clip(m.t,38))+'</div></div>',to("Day"),null,"",m.s-t.ms<9e5);}
-  return tile('<div class="in"><div class="lab">Meetings</div><div class="sm" style="margin-top:.3em">'+(D.cal==="none"?"Add your calendar in Settings":D.cal==="error"?"Calendar not loading":"All clear for today")+'</div></div>',to(D.cal==="none"?"Settings":"Day"));
+  return tile('<div class="in"><div class="lab">Meetings</div><div class="sm" style="margin-top:.3em">'+(D.cal==="none"?"Add your calendar in Settings":D.cal==="loading"?"Loading your calendar...":D.cal==="error"?"Calendar not loading":"All clear for today")+'</div></div>',to(D.cal==="none"?"Settings":"Day"));
 };
 T.news=function(t,w,h,big){
   var n=D.news||[],k,x;if(!n.length){return tile('<div class="in"><div class="lab">News</div><div class="sm">No headlines loaded</div></div>',to("News"));}
@@ -553,6 +553,7 @@ S.Day=function(t){
     h+='<tr class="'+(L[i].e<t.ms?"past":"")+'"><td class="h">'+hm(L[i].s)+'</td><td class="m">'+(L[i].p?"&#9679;":L[i].sun?"&#9675;":"&nbsp;")+'</td><td class="'+(L[i].p?"p":"")+'">'+esc(L[i].t)+(L[i].e>L[i].s?' <span class="s">to '+hm(L[i].e)+'</span>':"")+'</td></tr>';}
   h+='</table>';
   if(D.cal==="none"){h+='<p class="s" style="margin-top:1em">Add your calendar in Settings to see meetings here.</p>';}
+  if(D.cal==="loading"){h+='<p class="s" style="margin-top:1em">Your calendar is still loading. Tap Refresh in a minute.</p>';}
   if(D.cal==="error"){h+='<p class="s" style="margin-top:1em">Your calendar did not load. Check its link in Settings.</p>';}
   return h;
 };

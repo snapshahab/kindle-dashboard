@@ -41,6 +41,15 @@ const isDate = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !i
 const line = (v, n) => String(v).replace(/\s+/g, ' ').trim().slice(0, n);
 
 // store.read() -> {state, etag} | null ; store.write(state, etag|null) throws {conflict:true}
+// Saves the small calendar copy, unless the link was changed meanwhile.
+export async function keepCalendar(store, url, cache) {
+  for (let i = 0; i < 3; i++) {
+    const cur = await store.read(true);
+    if (!cur || cur.state.cal !== url) return;
+    try { return await store.write({ ...cur.state, calCache: cache }, cur.etag); } catch (e) { if (!e.conflict) throw e; }
+  }
+}
+
 export async function handle(store, { method, cookies, csrf, body }) {
   if (method === 'GET') {
     // Strangers are turned away before storage is touched, so they cannot use up the free quota.
@@ -200,6 +209,7 @@ function step(cur, cookies, b) {
     if (typeof b.cal === 'string' && b.cal.trim()) {
       const u = b.cal.trim() === 'remove' ? '' : calendarUrl(b.cal);
       if (u === null) return { status: 400, body: { error: 'That is not a Google, Outlook or iCloud calendar link' } };
+      if (u !== s.cal) delete s.calCache;
       s.cal = u;
     }
     if (b.countDate && !isDate(b.countDate)) return { status: 400, body: { error: 'Write the date like 31-01-2027' } };
