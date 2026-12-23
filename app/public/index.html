@@ -153,7 +153,7 @@ function plural(n,w){return n+" "+w+(n===1?"":"s");}
 
 // ---- drawing ----
 function pen(id,w,h){
-  var c=$(id),r=window.devicePixelRatio||1,g;if(!c||!c.getContext){return null;}
+  var c=$(id),r=window.devicePixelRatio||1,g;if(!c||!c.getContext||w<20||h<20){return null;}
   c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.width=w+"px";c.style.height=h+"px";
   g=c.getContext("2d");g.scale(r,r);g.lineCap="round";g.lineJoin="round";return g;
 }
@@ -276,8 +276,10 @@ function part(t){return t.h<4?"late night":t.h<12?"morning":t.h<16?"afternoon":t
 
 // ---- the tiled home screen ----
 function home(t){
-  var W=Math.min($("home").parentNode.clientWidth||window.innerWidth,900),big=W>=600,H=big?Math.min(1000,Math.max(740,window.innerHeight-$("tabs").offsetHeight-$("foot").offsetHeight-2)):0;
+  var W=Math.min(window.innerWidth||document.documentElement.clientWidth,900),big=W>=600,H=big?Math.min(1000,Math.max(740,window.innerHeight-$("tabs").offsetHeight-$("foot").offsetHeight-2)):0;
   var pad=big?12:10,cols=big?4:2,cw=(W-pad*(cols+1))/cols,left=Math.max(0,((window.innerWidth||W)-W)/2);
+  // Mid-resize the page can briefly have no width; wait for the next draw.
+  if(W<250){return;}
   // [name, column, row, columns wide]; row heights are shares of the screen on the Kindle, fixed on a phone
   var rowsH=big?[0.21,0.24,0.23,0.165,0.155]:[140,176,130,118,118,142,100],plan=big?
     [["date",0,0,2],["sky",2,0,2],["us",0,1,4],["tasks",0,2,3],["cat",3,2,1],["verse",0,3,2],["habits",2,3,1],["meet",3,3,1],["list",0,4,2],["news",2,4,2]]:
