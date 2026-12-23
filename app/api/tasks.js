@@ -1,6 +1,7 @@
-import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from '@vercel/blob';
+import { store } from '../store.js';
 import { handle } from '../logic.js';
 import { extras, freeFor } from '../extras.js';
+import { announce } from '../push.js';
 
 // Rough per-visitor limit on requests without a login cookie.
 const hits = new Map();
@@ -9,35 +10,6 @@ const flood = (ip) => {
   h.push(now); if (hits.size > 5000) hits.clear(); hits.set(ip, h);
   return h.length > 20;
 };
-
-const PATH = 'state.json';
-// get() returns a weak version tag (W/"...") once the file is big enough to be compressed, and
-// a save with a weak tag is always refused. So the tag for saving comes from head() instead.
-const bare = (e) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
-const storeAt = (PATH) => ({
-  async read(forWrite) {
-    let tag = '';
-    if (forWrite) {
-      try { tag = (await head(PATH)).etag; } catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
-    }
-    const r = await get(PATH, { access: 'private', useCache: false });
-    if (!r) return null;
-    const state = JSON.parse(await new Response(r.stream).text());
-    if (forWrite && bare(tag) !== bare(r.blob.etag)) console.warn('version tags differ', tag, r.blob.etag);
-    return { state, etag: tag || r.blob.etag };
-  },
-  async write(state, etag) {
-    const opts = { access: 'private', addRandomSuffix: false, contentType: 'application/json' };
-    // Without an etag this is first-time setup: never overwrite an existing file.
-    if (etag) { opts.allowOverwrite = true; opts.ifMatch = etag; }
-    try { await put(PATH, JSON.stringify(state), opts); }
-    catch (e) {
-      if (e instanceof BlobPreconditionFailedError || /already exists/i.test(e.message)) { console.warn('save refused', e.message); throw { conflict: true }; }
-      throw e;
-    }
-  },
-});
-const store = storeAt(PATH);
 
 // Setup check: says only whether storage works. One read per server start, so it cannot use up the quota.
 let health;
@@ -54,6 +26,7 @@ export default async function (req, res) {
     if (req.method === 'POST' && !/(?:^|; ?)kd=/.test(req.headers.cookie || '') && flood(req.headers['x-real-ip'] || '?')) return res.status(429).json({ error: 'Too many tries. Wait 10 minutes.' });
     const r = await handle(store, { method: req.method, cookies: req.headers.cookie, csrf: req.headers['x-kd'] === '1', body: req.body });
     if (r.cookie) res.setHeader('Set-Cookie', r.cookie);
+    if (r.notify && r.push) await announce(r.push, r.notify);
     if (r.state) Object.assign(r.body, await extras(r.state));
     if (r.loveState) r.body.free = await freeFor(r.loveState);
     res.status(r.status).json(r.body);

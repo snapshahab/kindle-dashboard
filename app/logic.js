@@ -1,7 +1,16 @@
 // Core logic, kept separate from storage so it can be tested locally.
 import { calendarUrl } from './extras.js';
+import { moodOf, moodSays, pairSays } from './draw.js';
+import * as webpush from 'web-push';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
+// Only the real push services: the server must never be talked into calling other addresses.
+const pushOk = (v) => {
+  try {
+    const u = new URL(v.endpoint), k = v.keys;
+    return u.protocol === 'https:' && !u.port && v.endpoint.length < 1000 && /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/.test(u.hostname) && /^[\w-]{80,100}={0,2}$/.test(k.p256dh) && /^[\w-]{20,30}={0,2}$/.test(k.auth);
+  } catch { return false; }
+};
 const YEAR = 31536000, MAX_FAILS = 10, LOCK_MS = 15 * 60 * 1000;
 const hash = (code, salt) => scryptSync(code, salt, 32).toString('hex');
 const same = (a, b) => {
@@ -23,8 +32,8 @@ const DOING = ['busy', 'work', 'drive', 'pray', 'family', 'eat', 'gym', 'sleep']
 export const busyNow = (s) => (s.busy && s.busy.until > Date.now() ? { what: s.busy.what, until: s.busy.open ? 0 : s.busy.until } : null);
 // The calendar link is a secret, so only say whether one is set.
 const view = (s) => ({ tasks: s.tasks, habits: s.habits, count: s.count, asr: s.asr, hj: s.hj || 0, hasCal: !!s.cal,
-  list: s.list || [], hasFamily: !!s.fcode, hasLove: !!s.lcode, share: s.share !== false, love: love(s), busy: busyNow(s), role: 'owner' });
-const loveView = (s) => ({ role: 'love', love: love(s) });
+  list: s.list || [], hasFamily: !!s.fcode, hasLove: !!s.lcode, share: s.share !== false, love: love(s), busy: busyNow(s), pushKey: (s.push && s.push.pub) || '', role: 'owner' });
+const loveView = (s) => ({ role: 'love', love: love(s), pushKey: (s.push && s.push.pub) || '', lock: s.lock || '', lockNote: s.love?.lockNote !== false });
 const familyView = (s) => ({ role: 'family', list: s.list || [] });
 const roleOf = (cookies, s) => { const c = cookieOf(cookies); return !c ? '' : same(c, s.session) ? 'owner' : s.fsession && same(c, s.fsession) ? 'family' : s.lsession && same(c, s.lsession) ? 'love' : ''; };
 const ok = (state, cookie, role) => ({ status: 200, body: role === 'family' ? familyView(state) : role === 'love' ? loveView(state) : view(state), cookie });
@@ -50,7 +59,7 @@ export async function handle(store, { method, cookies, csrf, body }) {
     const cur = await store.read(true);
     const r = step(cur, cookies, body || {});
     if (!r.save) return r;
-    try { await store.write(r.save, cur ? cur.etag : null); delete r.save; return r; }
+    try { await store.write(r.save, cur ? cur.etag : null); if (r.notify) r.push = r.save.push; delete r.save; return r; }
     catch (e) { if (!e.conflict) throw e; }
   }
   return { status: 409, body: { error: 'Busy, please try again' } };
@@ -104,9 +113,31 @@ function step(cur, cookies, b) {
     }
     return { ...ok(s, undefined, role), save: s };
   }
+  // Alerts and the lock screen link are set up from the phone that wants them.
+  if (b.action === 'push' && role !== 'family') {
+    const P = (s.push = s.push || {});
+    if (!P.pub) { const k = webpush.generateVAPIDKeys(); P.pub = k.publicKey; P.priv = k.privateKey; }
+    P.subs = P.subs || [];
+    if (b.off) P.subs = P.subs.filter((x) => x.sub.endpoint !== b.off);
+    if (b.sub) {
+      if (!pushOk(b.sub)) return { status: 400, body: { error: 'This browser cannot get alerts' } };
+      const sub = { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } };
+      P.subs = P.subs.filter((x) => x.sub.endpoint !== sub.endpoint).concat({ role, sub }).slice(-8);
+      return { ...ok(s, undefined, role), save: s, notify: { only: sub.endpoint, title: 'Alerts are on', body: 'You will see little things from each other here.', tag: 'setup' } };
+    }
+    return { ...ok(s, undefined, role), save: s };
+  }
+  if (b.action === 'lock' && role === 'love') {
+    s.love = s.love || {};
+    if (typeof b.note === 'boolean') s.love.lockNote = b.note;
+    if (b.make === true) s.lock = randomBytes(16).toString('hex');
+    if (b.off === true) s.lock = '';
+    return { ...ok(s, undefined, role), save: s };
+  }
   // Notes between the two of them. She adds reminders; either can tick them off.
   if (b.action === 'love' && role !== 'family') {
-    const l = (s.love = s.love || {}), her = role === 'love';
+    const l = (s.love = s.love || {}), her = role === 'love', nm = line(l.name || 'Your person', 20), who = her ? nm.charAt(0).toUpperCase() + nm.slice(1) : 'He';
+    let say = null;
     l.items = l.items || [];
     if (typeof b.add === 'string') {
       const t = line(b.add, 100);
@@ -115,29 +146,37 @@ function step(cur, cookies, b) {
       if (l.items.length >= 30) return { status: 400, body: { error: 'That is a lot to remember! Clear the finished ones first.' } };
       l.id = (l.id || 0) + 1;
       l.items.push({ id: l.id, t, due: b.due || '', d: false });
+      if (her) say = { title: `${who} wants you to remember`, body: t, tag: 'add' + l.id };
       if (her) l.fresh = true;
     } else if (typeof b.note === 'string') {
       l[her ? 'note' : 'reply'] = line(b.note, 120);
       if (her && l.note) l.fresh = true;
+      if (b.note.trim()) say = { title: her ? `A note from ${who}` : 'He left you a note', body: line(b.note, 120), tag: 'note' };
     } else if (typeof b.mood === 'string') {
       if (!MOODS.includes(b.mood)) return { status: 400, body: { error: 'Unknown mood' } };
-      l[her ? 'mh' : 'mm'] = { m: b.mood, at: Date.now() };
+      const now = { m: b.mood, at: Date.now() };
+      l[her ? 'mh' : 'mm'] = now;
+      say = { title: `${who} ${moodSays(now)}`, body: pairSays(moodOf(l.mm), moodOf(l.mh)), tag: 'mood' };
     } else if (typeof b.doodle === 'string') {
       // Strokes only: a pen size, then base-36 points. Nothing here can carry markup.
       if (b.doodle.length > 12000 || !/^(?:[12](?:[0-9a-z]{4})+(?:;|$))*$/.test(b.doodle)) return { status: 400, body: { error: 'That drawing is too detailed. Undo a few lines.' } };
       l[her ? 'dh' : 'dm'] = b.doodle;
       if (her && b.doodle) l.fresh = true;
+      if (b.doodle) say = { title: `${who} drew you something`, body: 'Tap to see it', tag: 'doodle' };
     } else if (typeof b.met === 'string' && typeof b.next === 'string') {
       if ((b.met && !isDate(b.met)) || (b.next && !isDate(b.next))) return { status: 400, body: { error: 'Write the date like 31-01-2027' } };
       l.met = b.met; l.next = b.next;
     } else if (b.heart === true) {
       const k = her ? 'her' : 'him', h = l[k] && l[k].d === IST() ? l[k] : { d: IST(), n: 0 };
       if (h.n >= 99) return ok(s, undefined, role);
-      h.n += 1; l[k] = h;
+      h.n += 1;
+      // One buzz for a burst of hearts, not one for each.
+      if (Date.now() - (h.at || 0) > 6e4) { h.at = Date.now(); say = { title: `${who} sent you a heart`, body: h.n > 1 ? `That is ${h.n} today` : 'Send one back?', tag: 'heart' }; }
+      l[k] = h;
     } else if (b.clear === true) l.items = l.items.filter((x) => !x.d);
     else if (b.seen === true) { if (her || !l.fresh) return ok(s, undefined, role); l.fresh = false; }
     else { const x = l.items.find((y) => y.id === b.id); if (!x) return ok(s, undefined, role); x.d = !!b.d; }
-    return { ...ok(s, undefined, role), save: s };
+    return { ...ok(s, undefined, role), save: s, notify: say && { to: her ? 'owner' : 'love', ...say } };
   }
   if (role !== 'owner') return { status: 403, body: { error: 'Only the owner can change that' } };
   if (b.action === 'task' && [0, 1, 2].includes(b.i)) {
@@ -166,7 +205,7 @@ function step(cur, cookies, b) {
     if (b.countDate && !isDate(b.countDate)) return { status: 400, body: { error: 'Write the date like 31-01-2027' } };
     const taken = (c, skip) => same(hash(c, s.salt), s.code) || (skip !== 'f' && s.fcode && same(hash(c, s.fsalt), s.fcode)) || (skip !== 'l' && s.lcode && same(hash(c, s.lsalt), s.lcode));
     const hers = typeof b.loveCode === 'string' ? b.loveCode.trim().toLowerCase() : '';
-    if (hers === 'remove') { s.lcode = s.lsalt = s.lsession = ''; } else if (hers) {
+    if (hers === 'remove') { s.lcode = s.lsalt = s.lsession = s.lock = ''; if (s.push) s.push.subs = (s.push.subs || []).filter((x) => x.role !== 'love'); } else if (hers) {
       if (hers.length < 8 || hers.length > 100) return { status: 400, body: { error: 'Her code needs at least 8 characters' } };
       if (taken(hers, 'l')) return { status: 400, body: { error: 'Her code must be different from the other codes' } };
       s.lsalt = randomBytes(16).toString('hex'); s.lcode = hash(hers, s.lsalt); s.lsession = randomBytes(32).toString('hex');
