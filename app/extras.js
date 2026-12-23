@@ -37,6 +37,7 @@ export function meetingsFrom(ics, now) {
       try { list = ical.expandRecurringEvent(ev, { from: new Date(from - DAY), to: new Date(to + DAY) }); } catch { continue; }
     } else list = [{ start: ev.start, end: ev.end || ev.start, summary: ev.summary, isFullDay: ev.datetype === 'date' }];
     for (const i of list) {
+      const free = ev.transparency === 'TRANSPARENT';
       const title = text(i.summary || ev.summary).slice(0, 120) || 'Busy';
       if ((i.event && i.event.status === 'CANCELLED') || /^cancell?ed:/i.test(title)) continue;
       if (i.isFullDay) {
@@ -48,7 +49,7 @@ export function meetingsFrom(ics, now) {
         continue;
       }
       const s = +i.start, e = +(i.end || i.start);
-      if (s < to && (e > from || s >= from)) out.push({ s, e, t: title });
+      if (s < to && (e > from || s >= from)) out.push(free ? { s, e, t: title, free } : { s, e, t: title });
     }
   }
   return out.sort((a, b) => a.s - b.s).slice(0, 14);
@@ -97,10 +98,25 @@ export function hijri(now, adj = 0) {
   return `${p.day} ${HM[p.month - 1]} ${parseInt(p.year, 10)}`;
 }
 
+// For her page: busy or free, and until when. Meeting names never leave this function.
+export function busyUntil(meetings, now) {
+  const m = meetings.filter((x) => !x.all && !x.free && x.e > x.s);
+  let end = 0;
+  for (const x of m) if (x.s <= (end || now) + 5 * 60e3 && x.e > now && (end || x.s <= now)) end = Math.max(end, x.e);
+  if (end) return { busy: true, until: end };
+  const next = m.find((x) => x.s > now);
+  return { busy: false, until: next ? next.s : 0 };
+}
+const meetingsNow = async (state, now) => meetingsFrom(await cached('cal ' + state.cal, 5 * 60e3, () => grab(state.cal, 8e6, true)), now);
+export async function freeFor(state, now = Date.now()) {
+  if (!state.cal || state.share === false) return null;
+  try { return busyUntil(await meetingsNow(state, now), now); } catch { return null; }
+}
+
 export async function extras(state, now = Date.now()) {
   const cal = async () => {
     if (!state.cal) return { meetings: [], cal: 'none' };
-    try { return { meetings: meetingsFrom(await cached('cal ' + state.cal, 5 * 60e3, () => grab(state.cal, 8e6, true)), now), cal: 'ok' }; }
+    try { return { meetings: await meetingsNow(state, now), cal: 'ok' }; }
     catch { return { meetings: [], cal: 'error' }; }
   };
   const [c, n] = await Promise.all([cal(), news()]);

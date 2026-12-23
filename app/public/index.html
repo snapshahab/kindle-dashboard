@@ -19,11 +19,11 @@ table{width:100%;border-collapse:collapse}
 .tile .big{font-size:1.95em;font-weight:bold;line-height:1}
 .sm{font-size:.72em;line-height:1.25}
 .xs{font-size:.62em;line-height:1.25}
-#num{font-size:3.5em;font-weight:bold;line-height:.95}
+#num{font-size:3.25em;font-weight:bold;line-height:.95}
 .over{position:absolute;left:0;right:0}
 .tk{table-layout:fixed}
 .tk .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk td{padding:.27em 0;vertical-align:middle;line-height:1.15;font-size:.92em;border-bottom:1px solid #000}
+.tk td{padding:.21em 0;vertical-align:middle;line-height:1.15;font-size:.92em;border-bottom:1px solid #000}
 .tk tr:last-child td{border-bottom:0}
 .tk .b{width:2em}
 .box{display:block;width:1.35em;height:1.35em;border:3px solid #000;text-align:center;line-height:1.1em;font-weight:bold;-webkit-border-radius:5px;border-radius:5px}
@@ -132,7 +132,7 @@ function gate(n){
   show();
 }
 function take(st,j){
-  if(st===200&&j.role){var k;D=D||{};for(k in j){if(j.hasOwnProperty(k)){D[k]=j[k];}}gateMode="";show();if(tab!=="Settings"){draw();}stamp("Updated "+hm(now().ms));return true;}
+  if(st===200&&j.role){var k;D=D||{};for(k in j){if(j.hasOwnProperty(k)){D[k]=j[k];}}gateMode="";show();if(tab!=="Settings"&&!panel){draw();}stamp("Updated "+hm(now().ms));return true;}
   if(j.need&&st===401){gate(j.need);return false;}
   stamp(st?(j.error||"Something went wrong"):"Offline at "+hm(now().ms));return false;
 }
@@ -226,28 +226,96 @@ function cat(id,w,h,m){
 
 // Two cats and a heart, for the page they share.
 function heart(g,x,y,r,f){g.beginPath();g.moveTo(x,y+r);g.bezierCurveTo(x-r*1.9,y-r*0.25,x-r*0.95,y-r*1.35,x,y-r*0.45);g.bezierCurveTo(x+r*0.95,y-r*1.35,x+r*1.9,y-r*0.25,x,y+r);g.closePath();g.fillStyle=f;g.fill();}
-function kitty(g,x,y,u,side,fill,line){
-  function X(v){return x+side*v*u;}function Y(v){return y-v*u;}
-  function both(){g.fillStyle=fill;g.fill();g.stroke();}
-  g.strokeStyle=line==="#fff"?"#000":line;g.lineWidth=3*u;
-  g.lineWidth=9*u;g.beginPath();g.moveTo(X(-18),Y(6));g.quadraticCurveTo(X(-46),Y(4),X(-40),Y(32));g.stroke();
-  if(fill!=="#000"){g.strokeStyle=fill;g.lineWidth=4*u;g.stroke();g.strokeStyle=line;}
-  g.lineWidth=3*u;g.beginPath();g.moveTo(X(-24),Y(1));g.quadraticCurveTo(X(-28),Y(46),X(0),Y(50));g.quadraticCurveTo(X(28),Y(46),X(24),Y(1));g.closePath();both();
-  path(g,[X(-22),Y(66),X(-21),Y(95),X(-3),Y(83)],1);both();path(g,[X(22),Y(66),X(21),Y(95),X(3),Y(83)],1);both();
-  g.beginPath();g.arc(x,Y(62),23*u,0,Math.PI*2,false);both();
-  g.strokeStyle=line;g.lineWidth=2.6*u;
-  g.beginPath();g.arc(x-9*u,Y(61),5*u,3.4,6.1,false);g.stroke();g.beginPath();g.arc(x+9*u,Y(61),5*u,3.4,6.1,false);g.stroke();
-  path(g,[x-3*u,Y(56),x+3*u,Y(56),x,Y(53)],1);g.fillStyle=line;g.fill();
-  g.lineWidth=1.8*u;g.beginPath();g.arc(x-4*u,Y(52),4*u,0.1,2.6,false);g.stroke();g.beginPath();g.arc(x+4*u,Y(52),4*u,0.5,3,false);g.stroke();
-  g.beginPath();g.moveTo(x,Y(3));g.lineTo(x,Y(16));g.stroke();
+// Every mood has its own face, a label for the picker, and a few ways of saying it.
+var MOODS=[["happy","Happy",["is happy","is smiling","is having a good day"]],["excited","Excited",["is so excited","cannot sit still","has news!"]],["loved","In love",["is thinking of you","loves you","is daydreaming about you"]],["missing","Missing you",["misses you","wishes you were here","is counting the days"]],["hug","Need a hug",["needs a hug","wants a long hug","could use a cuddle"]],["call","Call me",["wants to hear your voice","says: call me!","is waiting by the phone"]],["silly","Silly",["is being silly","is up to something","is pulling faces"]],["sleepy","Sleepy",["is sleepy","is off to dreamland","can barely stay awake"]],["tired","Tired",["is worn out","had a long day","needs a break"]],["busy","Busy",["is busy","is deep in work","will text you later"]],["hungry","Hungry",["is hungry","wants biryani","is thinking about food"]],["sad","Sad",["is feeling low","needs you today","had a rough day"]],["grumpy","Grumpy",["is grumpy","is not amused","wants an apology snack"]],["sick","Unwell",["is not feeling well","is under the weather","needs soup and love"]]];
+function moodOf(x){return x&&new Date().getTime()-x.at<504e5?x.m:"";}
+function moodSays(x){var i,m=moodOf(x);for(i=0;i<MOODS.length;i++){if(MOODS[i][0]===m){return MOODS[i][2][Math.floor(x.at/1000)%3];}}return"";}
+function face(g,x,y,u,m,fill,line,side){
+  // x,y is the middle of the head; side is the outer side, where props go
+  function L(p,w){var i,q=[];for(i=0;i<p.length;i+=2){q.push(x+p[i]*u,y-p[i+1]*u);}g.lineWidth=(w||2.6)*u;path(g,q);g.stroke();}
+  function A(cx,cy,rad,a,b,w){g.lineWidth=(w||2.6)*u;g.beginPath();g.arc(x+cx*u,y-cy*u,rad*u,a,b,false);g.stroke();}
+  function D(cx,cy,rad,c){disc(g,x+cx*u,y-cy*u,rad*u,c||line);}
+  function eyes(rad,dy){D(-9,1,rad);D(9,1,rad);D(-7.6,1+(dy||1.4),rad*0.4,fill);D(10.4,1+(dy||1.4),rad*0.4,fill);}
+  function smile(){A(-4,-10,4,0.1,2.6,1.8);A(4,-10,4,0.5,3,1.8);}
+  function frown(w){A(0,-17,w||6,3.6,5.8,2.2);}
+  function tear(cx,cy){g.fillStyle=line;g.beginPath();g.moveTo(x+cx*u,y-(cy+5)*u);g.quadraticCurveTo(x+(cx+4.4)*u,y-(cy-3)*u,x+cx*u,y-(cy-3)*u);g.quadraticCurveTo(x+(cx-4.4)*u,y-(cy-3)*u,x+cx*u,y-(cy+5)*u);g.fill();}
+  function star(cx,cy,rad){var i,a,q=[];for(i=0;i<10;i++){a=-Math.PI/2+i*Math.PI/5;q.push(x+(cx+Math.cos(a)*(i%2?rad*0.42:rad))*u,y-cy*u+Math.sin(a)*(i%2?rad*0.42:rad)*u);}path(g,q,1);g.fillStyle=line;g.fill();}
+  function text(s,cx,cy,size){g.fillStyle="#000";g.font="bold "+size*u+"px Georgia,serif";g.fillText(s,x+cx*u-(side<0?size*u*0.6*s.length:0),y-cy*u);}
+  var o=side*26;g.strokeStyle=line;g.fillStyle=line;
+  if(m!=="hungry"||1){path(g,[x-3*u,y+6*u,x+3*u,y+6*u,x,y+9*u],1);g.fill();}
+  if(m==="excited"){star(-9,1,7);star(9,1,7);g.beginPath();g.arc(x,y+11*u,5.5*u,0,Math.PI,false);g.closePath();g.fillStyle=line;g.fill();g.strokeStyle="#000";L([o,20,o+side*6,25]);L([o+side*2,10,o+side*10,11]);L([o-side*5,28,o-side*2,35]);}
+  else if(m==="loved"){heart(g,x-9*u,y-1*u,5.4*u,line);heart(g,x+9*u,y-1*u,5.4*u,line);smile();}
+  else if(m==="missing"){eyes(6.4,2);frown(5);disc(g,x+o*u*1.02,y-8*u,2*u,"#000");disc(g,x+(o+side*4)*u,y-15*u,3*u,"#000");heart(g,x+(o+side*9)*u,y-28*u,7*u,"#000");}
+  else if(m==="hug"){eyes(7.4,2.4);A(0,-14,3,3.5,5.9,2);L([-15,13,-7,16],2);L([15,13,7,16],2);g.strokeStyle="#000";A(o+side*2,-14,6,side>0?-1:2.1,side>0?1:4.1,2);A(o+side*2,-14,11,side>0?-1:2.1,side>0?1:4.1,2);}
+  else if(m==="call"){eyes(6);D(0,-14,3.4);g.save();g.translate(x+(o+side*9)*u,y-6*u);g.rotate(side*0.25);g.fillStyle="#000";g.fillRect(-6*u,-11*u,12*u,22*u);g.fillStyle="#fff";g.fillRect(-4*u,-8*u,8*u,14*u);g.restore();g.strokeStyle="#000";A(o+side*9,6,17,side>0?-0.9:2.6,side>0?0.1:4,2);}
+  else if(m==="silly"){D(-9,1,6);D(-8,3,2.4,fill);L([4,4,9,1,4,-2],2.8);smile();g.beginPath();g.moveTo(x-3.4*u,y+13*u);g.lineTo(x-3.4*u,y+17*u);g.quadraticCurveTo(x,y+22*u,x+3.4*u,y+17*u);g.lineTo(x+3.4*u,y+13*u);g.closePath();g.fillStyle=line;g.fill();}
+  else if(m==="sleepy"){A(-9,3,5,0.3,2.8);A(9,3,5,0.3,2.8);D(0,-13,2.4);text("z",o-side*2,10,11);text("z",o+side*3,20,15);text("Z",o+side*7,33,20);}
+  else if(m==="tired"){D(-9,0,6);D(9,0,6);g.fillStyle=fill;g.fillRect(x-16*u,y-8*u,32*u,8*u);L([-15,0,-3,0]);L([15,0,3,0]);L([-13,-8,-6,-8],1.6);L([13,-8,6,-8],1.6);L([-4,-13,4,-13],2);}
+  else if(m==="busy"){D(-9,1,2.6);D(9,1,2.6);A(-9,1,7,0,6.3,2.4);A(9,1,7,0,6.3,2.4);L([-2,2,2,2],2.4);L([-4,-13,4,-13],2);}
+  else if(m==="hungry"){eyes(6);smile();L([1,-13,1,-19],2.6);g.fillStyle="#000";g.beginPath();g.moveTo(x+(o-side)*u,y-4*u);g.quadraticCurveTo(x+(o+side*7)*u,y-13*u,x+(o+side*14)*u,y-4*u);g.quadraticCurveTo(x+(o+side*7)*u,y+5*u,x+(o-side)*u,y-4*u);g.fill();path(g,[x+(o+side*12)*u,y-4*u,x+(o+side*20)*u,y-10*u,x+(o+side*20)*u,y+2*u],1);g.fill();disc(g,x+(o+side*3)*u,y-6*u,1.4*u,"#fff");}
+  else if(m==="sad"){eyes(6,2);frown(6);tear(-12,-10);tear(13,-13);L([-15,11,-6,14],2);L([15,11,6,14],2);}
+  else if(m==="grumpy"){D(-9,-1,4);D(9,-1,4);L([-16,9,-4,4],3.4);L([16,9,4,4],3.4);frown(6);}
+  else if(m==="sick"){L([-13,5,-5,-3]);L([-13,-3,-5,5]);L([13,5,5,-3]);L([13,-3,5,5]);L([-6,-13,-3,-11,0,-13,3,-11,6,-13],2);g.strokeStyle="#000";L([side*5,-14,side*30,-6],3.4);disc(g,x+side*31*u,y+5*u,3.6*u,"#000");}
+  else if(m==="happy"){A(-9,-1,5.4,3.4,6.1,3);A(9,-1,5.4,3.4,6.1,3);g.beginPath();g.arc(x,y+10*u,5*u,0,Math.PI,false);g.closePath();g.fillStyle=line;g.fill();D(-16,-7,1.3);D(16,-7,1.3);}
+  else{A(-9,-1,5,3.4,6.1);A(9,-1,5,3.4,6.1);smile();}
 }
+function head(g,x,y,u,m,fill,line,side){
+  function ear(a){path(g,[x+a*22*u,y-4*u,x+a*21*u,y-33*u,x+a*3*u,y-21*u],1);g.fillStyle=fill;g.fill();g.stroke();}
+  g.strokeStyle="#000";g.lineWidth=3*u;ear(-1);ear(1);g.beginPath();g.arc(x,y,23*u,0,Math.PI*2,false);g.fillStyle=fill;g.fill();g.stroke();
+  face(g,x,y,u,m,fill,line,side);
+}
+function kitty(g,x,y,u,side,fill,line,m){
+  function X(v){return x+side*v*u;}function Y(v){return y-v*u;}
+  g.strokeStyle="#000";g.lineWidth=9*u;g.beginPath();g.moveTo(X(-18),Y(6));g.quadraticCurveTo(X(-46),Y(4),X(-40),Y(32));g.stroke();
+  if(fill!=="#000"){g.strokeStyle=fill;g.lineWidth=4*u;g.stroke();}
+  g.strokeStyle="#000";g.lineWidth=3*u;g.beginPath();g.moveTo(X(-24),Y(1));g.quadraticCurveTo(X(-28),Y(46),X(0),Y(50));g.quadraticCurveTo(X(28),Y(46),X(24),Y(1));g.closePath();g.fillStyle=fill;g.fill();g.stroke();
+  g.strokeStyle=line;g.lineWidth=1.8*u;g.beginPath();g.moveTo(x,Y(3));g.lineTo(x,Y(16));g.stroke();
+  head(g,x,Y(62),u,m,fill,line,-side);
+}
+// The black cat is him, the white cat is her.
 function couple(id,w,h,dark){
-  var g=pen(id,w,h),u=Math.min(w/150,h/128),c=w/2,r=D.role==="love",hc=r?"#d6336c":"#000";if(!g){return;}
-  // On the black "New" tile the cats sit on a white panel, so both stay clear.
+  var g=pen(id,w,h),u=Math.min(w/160,h/128),c=w/2,hc=D.role==="love"?"#d6336c":"#000",a=moodOf(D.love.mm),b=moodOf(D.love.mh);if(!g){return;}
   if(dark){g.fillStyle="#fff";g.fillRect(0,0,w,h);}
-  kitty(g,c-27*u,h-4*u,u,1,"#000","#fff");
-  kitty(g,c+27*u,h-4*u,u,-1,"#fff","#000");
-  heart(g,c,h-111*u,12*u,hc);heart(g,c-34*u,h-115*u,5*u,hc);heart(g,c+36*u,h-117*u,6*u,hc);
+  kitty(g,c-26*u,h-4*u,u,1,"#000","#fff",a);kitty(g,c+26*u,h-4*u,u,-1,"#fff","#000",b);
+  heart(g,c,h-112*u,11*u,hc);
+  if(!b||b==="loved"||b==="happy"||b==="excited"){heart(g,c+17*u,h-120*u,5*u,hc);}
+  if(!a||a==="loved"||a==="happy"||a==="excited"){heart(g,c-17*u,h-119*u,4.4*u,hc);}
+}
+
+// ---- doodles: strokes stored as a pen size and points on a 480 x 360 sheet ----
+var pad=[],size2=1,panel="";
+function b36(n){n=Math.max(0,Math.min(1295,Math.round(n))).toString(36);return n.length<2?"0"+n:n;}
+function pack(p){return p.map(function(k){var i,s=String(k.w);for(i=0;i<k.p.length;i+=2){s+=b36(k.p[i])+b36(k.p[i+1]);}return s;}).join(";");}
+function ink(g,q,wide,k){
+  var i;g.lineWidth=(wide?11:5)*k;g.beginPath();g.moveTo(q[0]*k,q[1]*k);
+  if(q.length<4){disc(g,q[0]*k,q[1]*k,(wide?5.5:2.5)*k,g.strokeStyle);return;}
+  for(i=2;i<q.length-2;i+=2){g.quadraticCurveTo(q[i]*k,q[i+1]*k,(q[i]+q[i+2])/2*k,(q[i+1]+q[i+3])/2*k);}
+  g.lineTo(q[q.length-2]*k,q[q.length-1]*k);g.stroke();
+}
+function doodle(id,w,str){
+  var g=pen(id,w,Math.round(w*0.75)),k=w/480,S,i,j,q;if(!g){return;}
+  g.fillStyle="#fff";g.fillRect(0,0,w,w);g.strokeStyle="#000";S=str?str.split(";"):[];
+  for(i=0;i<S.length;i++){q=[];for(j=1;j<S[i].length;j+=2){q.push(parseInt(S[i].substr(j,2),36));}if(q.length>1){ink(g,q,S[i].charAt(0)==="2",k);}}
+}
+function padInit(){
+  var c=$("cpad"),w=$("view").clientWidth-6,cur=null,k=w/480;
+  function redraw(){doodle("cpad",w,pack(pad));}
+  function pos(e){var r=c.getBoundingClientRect(),t=e.touches&&e.touches[0]?e.touches[0]:e;return[(t.clientX-r.left)/k,(t.clientY-r.top)/k];}
+  function down(e){e.preventDefault();cur={w:size2,p:pos(e)};pad.push(cur);}
+  function move(e){var p,q,n,g;if(!cur){return;}e.preventDefault();p=pos(e);q=cur.p;n=q.length;if(Math.abs(p[0]-q[n-2])+Math.abs(p[1]-q[n-1])<5){return;}q.push(p[0],p[1]);
+    g=c.getContext("2d");g.strokeStyle="#000";g.lineWidth=(size2===2?11:5)*k;path(g,[q[n-2]*k,q[n-1]*k,p[0]*k,p[1]*k]);g.stroke();}
+  function up(){if(cur){cur=null;redraw();}}
+  redraw();c.style.touchAction="none";
+  var ops={passive:false};c.addEventListener("touchstart",down,ops);c.addEventListener("touchmove",move,ops);c.addEventListener("touchend",up,false);
+  if(!("ontouchstart"in window)){c.addEventListener("mousedown",down,false);c.addEventListener("mousemove",move,false);window.addEventListener("mouseup",up,false);}
+}
+function show2(p){panel=p;if(p==="draw"){pad=[];size2=1;}seen.view=0;draw();window.scrollTo(0,0);}
+function undo(all){if(all){pad=[];}else{pad.pop();}doodle("cpad",$("view").clientWidth-6,pack(pad));}
+function thick(n){size2=n;$("p1").className=n===1?"main":"";$("p2").className=n===2?"main":"";}
+function sendPad(){if(!pad.length){return;}$("smsg").innerHTML="Sending...";love({doodle:pack(pad)},function(good,j){if(good){show2("");}else if($("smsg")){$("smsg").innerHTML=esc(j.error||"Not sent. Check the connection.");}});}
+function faces(){
+  var i,c=[];for(i=0;i<MOODS.length;i++){c.push(i);}
+  c.forEach(function(i){var w=Math.round(base*3.1),g=pen("f"+i,w,Math.round(w*0.82)),her=D.role==="love";if(g){head(g,w*0.42,w*0.5,w/82,MOODS[i][0],her?"#fff":"#000",her?"#000":"#fff",1);}});
 }
 
 // ---- a new pattern every day ----
@@ -281,7 +349,7 @@ function home(t){
   // Mid-resize the page can briefly have no width; wait for the next draw.
   if(W<250){return;}
   // [name, column, row, columns wide]; row heights are shares of the screen on the Kindle, fixed on a phone
-  var rowsH=big?[0.21,0.24,0.23,0.165,0.155]:[140,176,130,118,118,142,100],plan=big?
+  var rowsH=big?[0.205,0.275,0.215,0.16,0.145]:[140,176,130,118,118,142,100],plan=big?
     [["date",0,0,2],["sky",2,0,2],["us",0,1,4],["tasks",0,2,3],["cat",3,2,1],["verse",0,3,2],["habits",2,3,1],["meet",3,3,1],["list",0,4,2],["news",2,4,2]]:
     [["date",0,0,1],["sky",1,0,1],["us",0,1,2],["tasks",0,2,2],["verse",0,3,2],["list",0,4,2],["cat",0,5,1],["habits",1,5,1],["meet",0,6,1],["news",1,6,1]];
   var y=[pad],i,q,free=H-pad*(rowsH.length+1),html="",P={},el,o,w,h;
@@ -314,11 +382,16 @@ function mine(){
   return D.love.items.slice().sort(function(a,b){return(a.d?1:0)-(b.d?1:0)||((a.due||"9999")<(b.due||"9999")?-1:(a.due||"9999")>(b.due||"9999")?1:a.id-b.id);});
 }
 function dueText(x,t){var n;if(!x.due){return"";}n=serialOf(x.due)-t.n;return n===0?"Today":n===1?"Tomorrow":n<0?"Overdue":dayN(serialOf(x.due)).d+" "+MONTHS[dayN(serialOf(x.due)).m].slice(0,3);}
+function sinceMet(t){var l=D.love,a=l.met?t.n-serialOf(l.met):-1,b=l.next?serialOf(l.next)-t.n:-1;return{a:a,b:b};}
 T.us=function(t,w,h,big){
-  var l=D.love,cw=Math.round(big?h*1.12:h*0.72),L=mine(),i,s="",n=0,q=l.note,who=l.name||"Your favourite person",m=q?(big?2:2):3;
-  for(i=0;i<L.length&&n<m;i++){if(L[i].d){continue;}n++;s+='<tr><td class="b" id="u'+L[i].id+'" onclick="event.stopPropagation();love({id:'+L[i].id+',d:true})"><span class="box"'+(l.fresh?' style="border-color:#fff"':"")+'>&nbsp;</span></td><td class="t">'+(L[i].due?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(L[i].t)+'</td></tr>';}
-  return tile('<canvas id="ccup" style="position:absolute;left:0;top:0"></canvas><div style="position:absolute;left:'+(cw+(big?14:8))+'px;right:.5em;top:.3em"><div class="lab">'+(l.fresh?'<span class="pill" style="font-size:1em">New</span> ':"")+"From "+esc(who)+(l.her?", "+plural(l.her,"heart")+" today":"")+'</div>'+
-    (q?'<div class="quote" style="max-height:2.44em;overflow:hidden;font-size:'+(big?1.12:0.95)+'em">'+esc(clip(q,big?68:52))+'</div>':"")+(s?'<table class="tk us">'+s+'</table>':"")+(!q&&!s?'<div class="sm" style="margin-top:.6em">'+(D.hasLove?"Nothing yet. Tap to send a heart.":"Give this person a code in Settings, and their notes will appear here.")+'</div>':"")+'</div>',to("Us"),function(){couple("ccup",cw,h,l.fresh);},h,l.fresh);
+  var l=D.love,cw=Math.round(big?h*1.08:h*0.72),L=mine(),i,s="",n=0,q=l.note,who=l.name||"Your person",m=q?(big&&!l.dh?2:1):(big&&!l.dh?3:2),z=sinceMet(t),f=moodSays(l.mh),dw=l.dh?Math.round(Math.min(h*1.02,w*0.27)):0,meta=[],left=0;
+  if(!big){dw=0;}
+  if(l.her){meta.push(plural(l.her,"heart")+" today");}
+  if(z.b>=0){meta.push(z.b?plural(z.b,"day")+" until you meet":"You meet today!");}else if(z.a>=0){meta.push(z.a?plural(z.a,"day")+" since you met":"Together today");}
+  for(i=0;i<L.length;i++){if(L[i].d){continue;}left++;if(n>=m){continue;}n++;s+='<tr><td class="b" id="u'+L[i].id+'" onclick="event.stopPropagation();love({id:'+L[i].id+',d:true})"><span class="box"'+(l.fresh?' style="border-color:#fff"':"")+'>&nbsp;</span></td><td class="t">'+(L[i].due?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(L[i].t)+'</td></tr>';}
+  if(left>n){s+='<tr><td colspan="2" class="xs" style="font-size:.6em;border:0;padding:0">and '+(left-n)+' more to remember</td></tr>';}
+  return tile('<canvas id="ccup" style="position:absolute;left:0;top:0"></canvas>'+(dw?'<canvas id="cdoo" style="position:absolute;right:7px;top:'+Math.round((h-dw*0.75)/2)+'px"></canvas>':"")+'<div style="position:absolute;left:'+(cw+(big?12:8))+'px;right:'+(dw?dw+14:14)+'px;top:.12em"><div style="font-size:.78em;font-weight:bold;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(l.fresh?'<span class="pill" style="font-size:.8em">New</span> ':"")+esc(f?who+" "+f:"From "+who)+'</div>'+(meta.length?'<div class="xs">'+meta.join(", ")+'</div>':"")+
+    (q?'<div class="quote" style="max-height:2.44em;overflow:hidden;margin-top:.1em;font-size:'+(big?(dw?0.8:1.1):0.92)+'em">'+esc(clip(q,big?(dw?52:72):50))+'</div>':"")+(s?'<table class="tk us">'+s+'</table>':"")+(!q&&!s&&!l.dh?'<div class="sm" style="margin-top:.6em">'+(D.hasLove?"Nothing yet. Tap to send a heart.":"Give this person a code in Settings, and their notes will appear here.")+'</div>':"")+'</div>',to("Us"),function(){couple("ccup",cw,h,l.fresh);if(dw){doodle("cdoo",dw,l.dh);}},[h,l.fresh,moodOf(l.mh),moodOf(l.mm),l.dh].join("|"),l.fresh);
 };
 T.tasks=function(t,w,h,big){
   var i,x,s='<div class="in" style="padding-top:.15em"><table class="tk">';
@@ -332,7 +405,7 @@ T.verse=function(t,w,h,big){
 };
 T.habits=function(t){
   var i,k,n=0,d=0,s="",H=D.habits||[];
-  for(i=0;i<H.length;i++){if(!H[i].n){continue;}n++;if(has(H[i].days,key(t.n))){d++;}s+='<div style="line-height:0;margin-top:.32em">';for(k=6;k>=0;k--){s+='<i style="display:inline-block;width:.5em;height:.5em;border:2px solid #000;margin-right:.13em;'+(has(H[i].days,key(t.n-k))?"background:#000":"")+'"></i>';}s+='</div>';}
+  for(i=0;i<H.length;i++){if(!H[i].n){continue;}n++;if(has(H[i].days,key(t.n))){d++;}s+='<div style="line-height:0;margin-top:.24em">';for(k=6;k>=0;k--){s+='<i style="display:inline-block;width:.5em;height:.5em;border:2px solid #000;margin-right:.13em;'+(has(H[i].days,key(t.n-k))?"background:#000":"")+'"></i>';}s+='</div>';}
   return tile('<div class="in"><div class="lab">Habits'+(n?", "+d+" of "+n:"")+'</div>'+(n?s:'<div class="sm" style="margin-top:.3em">Pick up to four in Settings</div>')+'</div>',to(n?"Habits":"Settings"));
 };
 T.meet=function(t){
@@ -343,7 +416,7 @@ T.meet=function(t){
 T.news=function(t,w,h,big){
   var n=D.news||[],k,x;if(!n.length){return tile('<div class="in"><div class="lab">News</div><div class="sm">No headlines loaded</div></div>',to("News"));}
   k=Math.floor(t.ms/18e5);x=n[k%n.length];
-  return tile('<div class="in"><div class="lab">'+esc(x.name)+'</div><div style="font-size:.8em;line-height:1.2;margin-top:.15em">'+esc(clip(x.items[Math.floor(k/n.length)%Math.min(3,x.items.length)],big?72:92))+'</div></div>',to("News"));
+  return tile('<div class="in"><div class="lab">'+esc(x.name)+'</div><div style="font-size:.8em;line-height:1.2;margin-top:.15em">'+esc(clip(x.items[Math.floor(k/n.length)%Math.min(3,x.items.length)],big?60:92))+'</div></div>',to("News"));
 };
 T.list=function(t,w,h,big){
   var L=D.list||[],o=[],i,s="",m=big?2:3;for(i=0;i<L.length;i++){if(!L[i].d){o.push(L[i]);}}
@@ -378,16 +451,28 @@ S.News=function(){
 function love(o,after){o.action="love";send(o,after);}
 function say(id,k){var v=$(id).value,o={};if(k==="add"&&!v){$(id).focus();return;}o[k]=v;if(k==="add"&&$("ln3")){o.due=$("ln3").value;}love(o,function(good){if(good){if($(id)){$(id).value="";}if(k==="add"&&$("ln3")){$("ln3").value="";}}});}
 S.Us=function(t){
-  var l=D.love,her=D.role==="love",L=mine(),i,r="",any=false,n=0,got=her?l.him:l.her,gave=her?l.her:l.him,note=her?l.reply:l.note,own=her?l.note:l.reply,who=l.name||"your person",h;
+  var l=D.love,her=D.role==="love",L=mine(),i,r="",any=false,n=0,got=her?l.him:l.her,gave=her?l.her:l.him,note=her?l.reply:l.note,own=her?l.note:l.reply,who=l.name||"your person",h,z=sinceMet(t),f=moodSays(her?l.mm:l.mh),d=her?l.dm:l.dh,e;
+  if(panel==="draw"){return'<h1>Draw for '+(her?"him":esc(who))+'</h1><canvas id="cpad" style="display:block;border:3px solid"></canvas><button id="p1" class="main" onclick="thick(1)">Thin</button><button id="p2" onclick="thick(2)">Thick</button><button onclick="undo()">Undo</button><button onclick="undo(1)">Clear</button><div style="height:.4em"></div><button class="main" onclick="sendPad()">Send it</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
+  if(panel==="mood"){h='<h1>How are you feeling?</h1><div class="mid">';for(i=0;i<MOODS.length;i++){h+='<div id="mood_'+MOODS[i][0]+'" onclick="love({mood:\''+MOODS[i][0]+'\'});show2(\'\')" style="display:inline-block;width:24%;min-width:4.6em;margin-bottom:.5em;vertical-align:top;cursor:pointer"><canvas id="f'+i+'" style="display:block;margin:0 auto"></canvas><span class="sm">'+MOODS[i][1]+'</span></div>';}return h+'</div><button onclick="show2(\'\')">Cancel</button>';}
+  if(panel==="met"){return'<h1>Our days</h1><label for="ma">When did you last meet?</label><input id="ma" type="date" placeholder="2026-12-01" value="'+l.met+'"><label for="mb">When do you meet next? (optional)</label><input id="mb" type="date" placeholder="2027-01-31" value="'+l.next+'"><button class="main" onclick="love({met:$(\'ma\').value,next:$(\'mb\').value},function(g,j){if(g){show2(\'\');}else{$(\'smsg\').innerHTML=esc(j.error||\'Not saved\');}})">Save</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
+  h='<canvas id="cus"></canvas>';
+  if(her&&D.free){e=D.free.until?" until "+hm(D.free.until):"";h+='<div class="card mid" style="padding:.4em"><b>'+(D.free.busy?"He is busy"+e:"He is free"+(e||" for the rest of today"))+'</b><div class="xs">Going by his calendar</div></div>';}
+  h+='<div class="card blk mid"><div class="lab">'+(f?(her?"He ":esc(who)+" ")+f:her?"From him":"From "+esc(who))+'</div><div class="quote" dir="auto" style="font-size:1.3em;margin:.1em 0 .2em">'+(note?esc(note):her?"He has not left a note yet.":"No note yet.")+'</div><div class="sm">'+(got?plural(got,"heart")+" for you today":"No hearts yet today")+'</div></div>';
+  h+='<button class="main" style="margin:0 0 .5em;width:100%" onclick="love({heart:true})">Send '+(her?"him":esc(who))+' a heart'+(gave?" ("+gave+" sent today)":"")+'</button><table style="margin-bottom:.6em"><tr><td style="width:50%;padding-right:.25em"><button style="width:100%;margin:0" onclick="show2(\'mood\')">My mood</button></td><td style="padding-left:.25em"><button style="width:100%;margin:0" onclick="show2(\'draw\')">Draw</button></td></tr></table>';
+  h+='<div class="card mid" id="met" onclick="show2(\'met\')" style="padding:.4em;cursor:pointer">'+(z.a<0&&z.b<0?'<b>Count your days</b><div class="xs">Tap to add when you last met</div>':'<table><tr>'+(z.a>=0?'<td><b style="font-size:1.9em;line-height:1.1">'+z.a+'</b><div class="sm">day'+(z.a===1?"":"s")+' since we met</div></td>':"")+(z.b>=0?'<td><b style="font-size:1.9em;line-height:1.1">'+z.b+'</b><div class="sm">day'+(z.b===1?"":"s")+' until we meet</div></td>':"")+'</tr></table>')+'</div>';
+  if(d){h+='<div class="card"><div class="lab">'+(her?"He drew this for you":esc(who)+" drew this for you")+'</div><canvas id="cdo2" style="display:block;margin:.3em auto 0"></canvas></div>';}
+  if(her){h+='<div class="card"><div class="lab">Something he should remember</div><input id="ln" type="text" maxlength="100" dir="auto" placeholder="Call Ammi, book tickets..." style="margin-top:.3em"><div class="lab" style="margin:.5em 0 .2em">By when? (optional)</div><input id="ln3" type="date"><button class="main" onclick="say(\'ln\',\'add\')">Add it</button></div>';}
   for(i=0;i<L.length;i++){if(L[i].d){any=true;}else{n++;}
     r+='<tr id="v'+L[i].id+'" class="'+(L[i].d?"done":"")+'" onclick="love({id:'+L[i].id+',d:'+(L[i].d?"false":"true")+'})"><td class="b"><span class="box">'+(L[i].d?"X":"&nbsp;")+'</span></td><td class="t" dir="auto" style="white-space:normal">'+(L[i].due&&!L[i].d?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(L[i].t)+'</td></tr>';}
-  h='<canvas id="cus"></canvas><div class="card blk mid"><div class="lab">'+(her?"From him":"From "+esc(who))+'</div><div class="quote" dir="auto" style="font-size:1.3em;margin:.1em 0 .2em">'+(note?esc(note):her?"He has not left a note yet.":"No note yet.")+'</div><div class="sm">'+(got?plural(got,"heart")+" for you today":"No hearts yet today")+'</div></div>';
-  h+='<button class="main" style="margin:0 0 .6em;width:100%" onclick="love({heart:true})">Send '+(her?"him":esc(who))+' a heart'+(gave?" ("+gave+" sent today)":"")+'</button>';
-  if(her){h+='<div class="card"><div class="lab">Something he should remember</div><input id="ln" type="text" maxlength="100" dir="auto" placeholder="Call Ammi, book tickets..." style="margin-top:.3em"><div class="lab" style="margin:.5em 0 .2em">By when? (optional)</div><input id="ln3" type="date"><button class="main" onclick="say(\'ln\',\'add\')">Add it</button></div>';}
   h+='<div class="card" style="padding:.4em .7em"><div class="lab">'+(her?"On his list":"To remember")+(n?", "+n+" to do":"")+'</div>'+(r?'<table class="tk">'+r+'</table>':'<p class="s" style="margin:.2em 0"><i>'+(her?"Nothing yet. Add the first one.":"All clear.")+'</i></p>')+(any?'<button onclick="love({clear:true})">Clear finished</button>':"")+'</div>';
   h+='<div class="card"><div class="lab">'+(her?"A note for his screen":"Leave "+esc(who)+" a note")+'</div>'+(own?'<p class="s quote" dir="auto" style="margin:.2em 0">Now showing: '+esc(own)+'</p>':"")+'<input id="ln2" type="text" maxlength="120" dir="auto" placeholder="Write something sweet" style="margin-top:.3em"><button class="main" onclick="if($(\'ln2\').value){say(\'ln2\',\'note\');}">Put it up</button>'+(own?'<button onclick="love({note:\'\'})">Take it down</button>':"")+'</div>';
-  return h;
+  // Canvases are painted after the page is built; this comment makes a change of mood or drawing count as a change.
+  return h+'<!--'+[moodOf(l.mh),moodOf(l.mm),d].join("|")+'-->';
 };
+function paintUs(){
+  var w=$("view").clientWidth,l=D.love;
+  if(panel==="draw"){padInit();}else if(panel==="mood"){faces();}else if(!panel){couple("cus",w,Math.round(base*6.2));if($("cdo2")){doodle("cdo2",Math.min(w-Math.round(base*2),560),D.role==="love"?l.dm:l.dh);}}
+}
 
 // ---- the shared family list ----
 S.List=function(){
@@ -431,6 +516,7 @@ S.Settings=function(){
   h+='<label for="sn">Countdown name</label><input id="sn" type="text" maxlength="40" value="'+esc(D.count.t)+'"><label for="sd">Countdown date</label><input id="sd" type="date" placeholder="2027-01-31" value="'+esc(D.count.d)+'">';
   for(i=0;i<4;i++){h+='<label for="sh'+i+'">Habit '+(i+1)+'</label><input id="sh'+i+'" type="text" maxlength="24" value="'+esc(D.habits[i].n)+'">';}
   h+='<label for="sln">Her name</label><input id="sln" type="text" maxlength="20" value="'+esc(D.love.name)+'"><label for="slc">Her code '+(D.hasLove?"(set)":"(opens only the page you two share)")+'</label><input id="slc" type="text" maxlength="100" autocapitalize="off" autocomplete="off" placeholder="'+(D.hasLove?"Leave empty to keep it, or type remove":"At least 8 characters")+'">';
+  h+='<label for="ss">Show her when you are free</label><select id="ss"><option value="1"'+(D.share?" selected":"")+'>Yes, busy or free only</option><option value=""'+(D.share?"":" selected")+'>No</option></select>';
   h+='<label for="sf">Family code '+(D.hasFamily?"(set)":"(opens the shared list only)")+'</label><input id="sf" type="text" maxlength="100" autocapitalize="off" autocomplete="off" placeholder="'+(D.hasFamily?"Leave empty to keep it, or type remove":"At least 8 characters, not your own code")+'">';
   h+='<label for="sa">Asr time</label><select id="sa"><option value="late"'+(D.asr==="late"?" selected":"")+'>Later (Hanafi)</option><option value="early"'+(D.asr==="early"?" selected":"")+'>Earlier (Shafi and others)</option></select>';
   h+='<label for="sj">Islamic date</label><select id="sj"><option value="-1"'+(D.hj===-1?" selected":"")+'>One day earlier</option><option value="0"'+(D.hj?"":" selected")+'>Usual India date</option><option value="1"'+(D.hj===1?" selected":"")+'>One day later</option></select>';
@@ -439,7 +525,7 @@ S.Settings=function(){
 function saveSet(){
   var i,H=[];for(i=0;i<4;i++){H.push($("sh"+i).value);}
   $("smsg").innerHTML="Saving...";
-  send({action:"settings",cal:$("sc").value,countName:$("sn").value,countDate:$("sd").value,asr:$("sa").value,hj:+$("sj").value,family:$("sf").value,loveName:$("sln").value,loveCode:$("slc").value,habits:H},function(good,j){
+  send({action:"settings",cal:$("sc").value,countName:$("sn").value,countDate:$("sd").value,asr:$("sa").value,hj:+$("sj").value,family:$("sf").value,loveName:$("sln").value,loveCode:$("slc").value,share:!!$("ss").value,habits:H},function(good,j){
     if(good){go("Home");sync();}else if($("smsg")){$("smsg").innerHTML=esc(j.error||"Not saved. Check the connection.");}});
 }
 function draw(){
@@ -450,9 +536,9 @@ function draw(){
   if(tab==="Home"){home(t);return;}
   v=S[tab](t);
   // Only touch the page when something changed, so the e-ink screen does not flash.
-  if(seen.view!==v){h={};["ln","ln2","ln3"].forEach(function(k){if($(k)){h[k]=$(k).value;}});$("view").innerHTML=v;seen.view=v;for(i in h){if(h[i]&&$(i)){$(i).value=h[i];}}if(tab==="Us"){couple("cus",$("view").clientWidth,Math.round(base*5.6));}if(tab==="Art"){artScreen(t);}}
+  if(seen.view!==v){h={};["ln","ln2","ln3"].forEach(function(k){if($(k)){h[k]=$(k).value;}});$("view").innerHTML=v;seen.view=v;for(i in h){if(h[i]&&$(i)){$(i).value=h[i];}}if(tab==="Us"){paintUs();}if(tab==="Art"){artScreen(t);}}
 }
-function go(n){shut();tab=n;show();draw();window.scrollTo(0,0);if(n==="Us"&&D.role==="owner"&&D.love.fresh){send({action:"love",seen:true});}}
+function go(n){shut();panel="";tab=n;show();draw();window.scrollTo(0,0);if(n==="Us"&&D.role==="owner"&&D.love.fresh){send({action:"love",seen:true});}}
 function tick(n){if(!D.tasks[n].t){edit(n);return;}send({action:"task",i:n,d:!D.tasks[n].d});}
 function habit(i,k,on){send({action:"habit",i:i,day:k,on:!!on});}
 function edit(n){editing=n;$("in").value=D.tasks[n].t;$("ed").style.display="block";window.scrollTo(0,0);$("in").focus();}
@@ -474,7 +560,7 @@ function size(){var w=window.innerWidth||document.documentElement.clientWidth||7
 size();window.onresize=function(){size();if(D&&!gateMode&&tab==="Home"&&editing<0){seen={};draw();}};
 $("view").innerHTML="Loading...";
 sync();
-setInterval(function(){if(D&&!gateMode&&tab!=="Settings"){draw();}},60000);
+setInterval(function(){if(D&&!gateMode&&tab!=="Settings"&&!panel){draw();}},60000);
 // Every 10 minutes, but quiet from 3am to 8am to stay inside the free storage limits.
 setInterval(function(){var h=now().h;if(!gateMode&&!document.hidden&&(h<3||h>=8)){sync();}},600000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&!gateMode){sync();}},false);

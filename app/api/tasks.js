@@ -1,6 +1,6 @@
 import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from '@vercel/blob';
 import { handle } from '../logic.js';
-import { extras } from '../extras.js';
+import { extras, freeFor } from '../extras.js';
 
 // Rough per-visitor limit on requests without a login cookie.
 const hits = new Map();
@@ -55,6 +55,7 @@ export default async function (req, res) {
     const r = await handle(store, { method: req.method, cookies: req.headers.cookie, csrf: req.headers['x-kd'] === '1', body: req.body });
     if (r.cookie) res.setHeader('Set-Cookie', r.cookie);
     if (r.state) Object.assign(r.body, await extras(r.state));
+    if (r.loveState) r.body.free = await freeFor(r.loveState);
     res.status(r.status).json(r.body);
   } catch (e) {
     console.error(e);

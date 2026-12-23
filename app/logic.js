@@ -12,13 +12,15 @@ const cookieOf = (h) => ((h || '').match(/(?:^|; ?)kd=([a-f0-9]{64})/) || [])[1]
 const setCookie = (s) =>
   `kd=${s}; Path=/; Max-Age=${YEAR}; Expires=${new Date(Date.now() + YEAR * 1000).toUTCString()}; HttpOnly; Secure; SameSite=Lax`;
 const IST = () => new Date(Date.now() + 198e5).toISOString().slice(0, 10);
+const MOODS = ['happy', 'excited', 'loved', 'missing', 'hug', 'call', 'silly', 'sleepy', 'tired', 'busy', 'hungry', 'sad', 'grumpy', 'sick'];
 const love = (s) => {
   const l = s.love || {}, n = (h) => (h && h.d === IST() ? h.n : 0);
-  return { name: l.name || '', note: l.note || '', reply: l.reply || '', items: l.items || [], fresh: !!l.fresh, her: n(l.her), him: n(l.him) };
+  return { name: l.name || '', note: l.note || '', reply: l.reply || '', items: l.items || [], fresh: !!l.fresh, her: n(l.her), him: n(l.him),
+    met: l.met || '', next: l.next || '', dh: l.dh || '', dm: l.dm || '', mh: l.mh || null, mm: l.mm || null };
 };
 // The calendar link is a secret, so only say whether one is set.
 const view = (s) => ({ tasks: s.tasks, habits: s.habits, count: s.count, asr: s.asr, hj: s.hj || 0, hasCal: !!s.cal,
-  list: s.list || [], hasFamily: !!s.fcode, hasLove: !!s.lcode, love: love(s), role: 'owner' });
+  list: s.list || [], hasFamily: !!s.fcode, hasLove: !!s.lcode, share: s.share !== false, love: love(s), role: 'owner' });
 const loveView = (s) => ({ role: 'love', love: love(s) });
 const familyView = (s) => ({ role: 'family', list: s.list || [] });
 const roleOf = (cookies, s) => { const c = cookieOf(cookies); return !c ? '' : same(c, s.session) ? 'owner' : s.fsession && same(c, s.fsession) ? 'family' : s.lsession && same(c, s.lsession) ? 'love' : ''; };
@@ -34,7 +36,8 @@ export async function handle(store, { method, cookies, csrf, body }) {
     const cur = await store.read();
     if (!cur) return { status: 401, body: { need: 'setup' } };
     const role = roleOf(cookies, cur.state);
-    if (role === 'family' || role === 'love') return ok(cur.state, undefined, role);
+    if (role === 'family') return ok(cur.state, undefined, role);
+    if (role === 'love') return { ...ok(cur.state, undefined, role), loveState: cur.state };
     return role ? { ...ok(cur.state), state: cur.state } : { status: 401, body: { need: 'login' } };
   }
   if (method !== 'POST') return { status: 405, body: {} };
@@ -113,6 +116,17 @@ function step(cur, cookies, b) {
     } else if (typeof b.note === 'string') {
       l[her ? 'note' : 'reply'] = line(b.note, 120);
       if (her && l.note) l.fresh = true;
+    } else if (typeof b.mood === 'string') {
+      if (!MOODS.includes(b.mood)) return { status: 400, body: { error: 'Unknown mood' } };
+      l[her ? 'mh' : 'mm'] = { m: b.mood, at: Date.now() };
+    } else if (typeof b.doodle === 'string') {
+      // Strokes only: a pen size, then base-36 points. Nothing here can carry markup.
+      if (b.doodle.length > 12000 || !/^(?:[12](?:[0-9a-z]{4})+(?:;|$))*$/.test(b.doodle)) return { status: 400, body: { error: 'That drawing is too detailed. Undo a few lines.' } };
+      l[her ? 'dh' : 'dm'] = b.doodle;
+      if (her && b.doodle) l.fresh = true;
+    } else if (typeof b.met === 'string' && typeof b.next === 'string') {
+      if ((b.met && !isDate(b.met)) || (b.next && !isDate(b.next))) return { status: 400, body: { error: 'Write dates like 2027-01-31' } };
+      l.met = b.met; l.next = b.next;
     } else if (b.heart === true) {
       const k = her ? 'her' : 'him', h = l[k] && l[k].d === IST() ? l[k] : { d: IST(), n: 0 };
       if (h.n >= 99) return ok(s, undefined, role);
@@ -157,6 +171,7 @@ function step(cur, cookies, b) {
     }
     s.count = { t: line(b.countName || '', 40), d: b.countDate || '' };
     s.asr = b.asr === 'early' ? 'early' : 'late';
+    if (typeof b.share === 'boolean') s.share = b.share;
     s.hj = [-1, 1].includes(b.hj) ? b.hj : 0;
     if (Array.isArray(b.habits)) s.habits.forEach((h, i) => {
       const n = line(b.habits[i] || '', 24);
