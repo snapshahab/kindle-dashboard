@@ -1,0 +1,1 @@
+{"name":"kindle-dashboard","private":true,"type":"module","dependencies":{"@vercel/blob":"^2.0.0","adhan":"^4.4.6","node-ical":"^0.27.7"},"devDependencies":{"acorn":"^8.19.2"}}
