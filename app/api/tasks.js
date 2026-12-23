@@ -29,10 +29,18 @@ const store = {
   },
 };
 
+// Setup check: says only whether storage works. One read per server start, so it cannot use up the quota.
+let health;
+const check = () => (health ||= store.read().then(() => 'ok', (e) => {
+  console.error('storage check', e.name, e.message);
+  return process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? 'error' : 'not connected';
+}));
+
 export default async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   try {
+    if (req.method === 'GET' && req.query?.check) return res.status(200).json({ storage: await check() });
     if (req.method === 'POST' && !/(?:^|; ?)kd=/.test(req.headers.cookie || '') && flood(req.headers['x-real-ip'] || '?')) return res.status(429).json({ error: 'Too many tries. Wait 10 minutes.' });
     const r = await handle(store, { method: req.method, cookies: req.headers.cookie, csrf: req.headers['x-kd'] === '1', body: req.body });
     if (r.cookie) res.setHeader('Set-Cookie', r.cookie);
