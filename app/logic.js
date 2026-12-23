@@ -12,7 +12,7 @@ const cookieOf = (h) => ((h || '').match(/(?:^|; ?)kd=([a-f0-9]{64})/) || [])[1]
 const setCookie = (s) =>
   `kd=${s}; Path=/; Max-Age=${YEAR}; Expires=${new Date(Date.now() + YEAR * 1000).toUTCString()}; HttpOnly; Secure; SameSite=Lax`;
 // The calendar link is a secret, so only say whether one is set.
-const view = (s) => ({ tasks: s.tasks, habits: s.habits, count: s.count, asr: s.asr, hasCal: !!s.cal });
+const view = (s) => ({ tasks: s.tasks, habits: s.habits, count: s.count, asr: s.asr, hj: s.hj || 0, hasCal: !!s.cal });
 const ok = (state, cookie) => ({ status: 200, body: view(state), cookie });
 const isDate = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d));
 const line = (v, n) => String(v).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -84,6 +84,7 @@ function step(cur, cookies, b) {
     if (b.countDate && !isDate(b.countDate)) return { status: 400, body: { error: 'Write the date like 2027-01-31' } };
     s.count = { t: line(b.countName || '', 40), d: b.countDate || '' };
     s.asr = b.asr === 'early' ? 'early' : 'late';
+    s.hj = [-1, 1].includes(b.hj) ? b.hj : 0;
     if (Array.isArray(b.habits)) s.habits.forEach((h, i) => {
       const n = line(b.habits[i] || '', 24);
       if (n !== h.n) { if (!n || !h.n) h.days = []; h.n = n; }

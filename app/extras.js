@@ -89,6 +89,14 @@ const news = async () => (await Promise.all(FEEDS.map(async ([name, url]) => {
   catch { return { name, items: [] }; }
 }))).filter((x) => x.items.length);
 
+// India usually follows the Saudi calendar by a day; the person can nudge it in Settings.
+const HM = ['Muharram', 'Safar', 'Rabi I', 'Rabi II', 'Jumada I', 'Jumada II', 'Rajab', 'Shaban', 'Ramzan', 'Shawwal', 'Zilqad', 'Zilhaj'];
+export function hijri(now, adj = 0) {
+  const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  const p = Object.fromEntries(f.formatToParts(new Date(now + (adj - 1) * DAY)).map((x) => [x.type, x.value]));
+  return `${p.day} ${HM[p.month - 1]} ${parseInt(p.year, 10)}`;
+}
+
 export async function extras(state, now = Date.now()) {
   const cal = async () => {
     if (!state.cal) return { meetings: [], cal: 'none' };
@@ -96,5 +104,5 @@ export async function extras(state, now = Date.now()) {
     catch { return { meetings: [], cal: 'error' }; }
   };
   const [c, n] = await Promise.all([cal(), news()]);
-  return { day: dayStart(now), prayers: prayers(now, state.asr), news: n, ...c };
+  return { day: dayStart(now), prayers: prayers(now, state.asr), hijri: hijri(now, state.hj), news: n, ...c };
 }
