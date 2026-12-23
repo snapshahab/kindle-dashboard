@@ -82,6 +82,14 @@ u{cursor:pointer}
 .rose .box{border-color:#c93f69;color:#c93f69}
 .rose .tk td{border-color:#f3c3cf}
 .tri{width:100%;margin:0;padding:.4em .1em;white-space:nowrap}
+.us2{padding:.35em .55em;margin-bottom:.35em}
+.cols{table-layout:fixed}
+.cols>tbody>tr>td{vertical-align:top;padding:0 .2em 0 0}
+.cols>tbody>tr>td+td{padding:0 0 0 .2em}
+.row5{margin:.1em 0 .45em}
+.row5 td{padding:0 .1em}
+.row5 .tri{font-size:.8em;padding:.5em .1em}
+#app{padding:.4em .7em .3em}
 </style></head><body>
 <table id="tabs"><tr id="tr"></tr></table>
 <div id="ed"><input id="in" type="text" maxlength="120"><button id="save" class="main">Save</button><button id="cancel">Cancel</button></div>
@@ -558,7 +566,7 @@ S.News=function(){
 };
 // ---- the page they share ----
 function love(o,after){o.action="love";send(o,after);}
-function say(id,k){var v=$(id).value,o={};if(k==="add"&&!v){$(id).focus();return;}o[k]=v;if(k==="add"&&$("ln3")){o.due=iso($("ln3").value);}love(o,function(good){if(good){if($(id)){$(id).value="";}if(k==="add"&&$("ln3")){$("ln3").value="";}}});}
+function say(id,k){var v=$(id).value,o={};if(k==="add"&&!v){$(id).focus();return;}o[k]=v;if(k==="add"&&$("ln3")){o.due=iso($("ln3").value);}love(o,done2);}
 S.Us=function(t){
   var l=D.love,her=D.role==="love",L=mine(),i,r="",any=false,n=0,got=her?l.him:l.her,gave=her?l.her:l.him,note=her?l.reply:l.note,own=her?l.note:l.reply,who=nice(l.name||"your person"),h,z=sinceMet(t),f=moodSays(her?l.mm:l.mh),d=her?l.dm:l.dh,e;
   if(panel==="draw"){return'<h1>Draw for '+(her?"him":esc(who))+'</h1><canvas id="cpad" style="display:block;border:3px solid"></canvas><button id="p1" class="main" onclick="thick(1)">Thin</button><button id="p2" onclick="thick(2)">Thick</button><button onclick="undo()">Undo</button><button onclick="undo(1)">Clear</button><div style="height:.4em"></div><button class="main" onclick="sendPad()">Send it</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
@@ -566,25 +574,37 @@ S.Us=function(t){
     h+='</div><h2 style="margin-top:1.2em">For how long?</h2><div>'+[[30,"30 min"],[60,"1 hour"],[120,"2 hours"],[240,"4 hours"],[-1,"Until I turn it off"]].map(function(q){return'<button id="b_'+q[0]+'" onclick="setBusy('+q[0]+')">'+q[1]+'</button>';}).join("")+'</div><p class="s" style="margin-top:.8em">'+esc(who)+' will see this instead of what your calendar says. If you forget to turn it off, it ends after 12 hours.</p>'+(D.busy?'<button class="main" onclick="setBusy(0)">I am free again</button>':"")+'<button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';return h;}
   if(panel==="mood"){h='<h1>How are you feeling?</h1><div class="mid">';for(i=0;i<MOODS.length;i++){h+='<div id="mood_'+MOODS[i][0]+'" onclick="love({mood:\''+MOODS[i][0]+'\'});show2(\'\')" style="display:inline-block;width:24%;min-width:4.6em;margin-bottom:.5em;vertical-align:top;cursor:pointer"><canvas id="f'+i+'" style="display:block;margin:0 auto"></canvas><span class="sm">'+MOODS[i][1]+'</span></div>';}return h+'</div><button onclick="show2(\'\')">Cancel</button>';}
   if(panel==="met"){return'<h1>Our days</h1><label for="ma">When did you last meet?</label><input id="ma" type="date" placeholder="21-12-2026" value="'+l.met+'"><label for="mb">When do you meet next? (optional)</label><input id="mb" type="date" placeholder="31-01-2027" value="'+l.next+'"><button class="main" onclick="love({met:iso($(\'ma\').value),next:iso($(\'mb\').value)},function(g,j){if(g){show2(\'\');}else{$(\'smsg\').innerHTML=esc(j.error||\'Not saved\');}})">Save</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
-  h='<canvas id="cus"></canvas>'+(pairSays(moodOf(l.mm),moodOf(l.mh))?'<div class="mid sm" style="margin:.2em 0 .5em"><i>'+pairSays(moodOf(l.mm),moodOf(l.mh))+'</i></div>':'');
-  if(her&&D.free){e=D.free.until?" until "+hm(D.free.until):"";h+='<div class="card mid" style="padding:.4em"><b>'+(D.free.busy?"He is "+(BUSY[D.free.what]||"busy")+e:"He is free"+(e||" for the rest of today"))+'</b><div class="xs">'+(D.free.what?"He set this himself":"Going by his calendar")+'</div></div>';}
-  h+='<div class="card blk mid"><div class="lab">'+(f?(her?"He ":esc(who)+" ")+f:her?"From him":"From "+esc(who))+'</div><div class="quote" dir="auto" style="font-size:1.3em;margin:.1em 0 .2em">'+(note?esc(note):her?"He has not left a note yet.":"No note yet.")+'</div><div class="sm">'+(got?plural(got,"heart")+" for you today":"No hearts yet today")+'</div></div>';
-  h+='<button class="main" style="margin:0 0 .5em;width:100%" onclick="love({heart:true})">Send '+(her?"him":esc(who))+' a heart'+(gave?" ("+gave+" sent today)":"")+'</button><table style="margin-bottom:.6em;table-layout:fixed"><tr><td style="padding-right:.25em"><button class="tri" onclick="show2(\'mood\')">My mood</button></td><td style="padding:0 .13em"><button class="tri" onclick="show2(\'draw\')">Draw</button></td>'+(her?"":'<td style="padding-left:.25em"><button class="tri'+(D.busy?" main":"")+'" onclick="show2(\'busy\')">'+(D.busy?"Busy: on":"I am busy")+'</button></td>')+'</tr></table>'+(!her&&D.busy?'<p class="s mid" style="margin:-.2em 0 .5em">'+esc(who)+' sees: He is '+BUSY[D.busy.what]+(D.busy.until?" until "+hm(D.busy.until):"")+'</p>':"")+'';
-  h+='<div class="card mid" id="met" onclick="show2(\'met\')" style="padding:.4em;cursor:pointer">'+(z.a<0&&z.b<0?'<b>Count your days</b><div class="xs">Tap to add when you last met</div>':'<table><tr>'+(z.a>=0?'<td><b style="font-size:1.9em;line-height:1.1">'+z.a+'</b><div class="sm">day'+(z.a===1?"":"s")+' since we met</div></td>':"")+(z.b>=0?'<td><b style="font-size:1.9em;line-height:1.1">'+z.b+'</b><div class="sm">day'+(z.b===1?"":"s")+' until we meet</div></td>':"")+'</tr></table>')+'</div>';
-  if(d){h+='<div class="card"><div class="lab">'+(her?"He drew this for you":esc(who)+" drew this for you")+'</div><canvas id="cdo2" style="display:block;margin:.3em auto 0"></canvas></div>';}
-  if(her){h+='<div class="card"><div class="lab">Something he should remember</div><input id="ln" type="text" maxlength="100" dir="auto" placeholder="Call Ammi, book tickets..." style="margin-top:.3em"><div class="lab" style="margin:.5em 0 .2em">By when? (optional)</div><input id="ln3" type="date" placeholder="31-01-2027"><button class="main" onclick="say(\'ln\',\'add\')">Add it</button></div>';}
+  if(panel==="note"){return'<h1>'+(her?"A note for his screen":"A note for "+esc(who))+'</h1>'+(own?'<p class="quote" dir="auto" style="margin-bottom:.5em">Now showing: '+esc(own)+'</p>':"")+'<input id="ln2" type="text" maxlength="120" dir="auto" placeholder="Write something sweet"><button class="main" onclick="if($(\'ln2\').value){say(\'ln2\',\'note\');}">Put it up</button>'+(own?'<button onclick="love({note:\'\'},done2)">Take it down</button>':"")+'<button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
+  if(panel==="add"){return'<h1>'+(her?"Something he should remember":"Something to remember")+'</h1><input id="ln" type="text" maxlength="100" dir="auto" placeholder="Call Ammi, book tickets..."><label for="ln3">By when? (optional)</label><input id="ln3" type="date" placeholder="31-01-2027"><button class="main" onclick="say(\'ln\',\'add\')">Add it</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
+  if(panel==="pic"){return'<h1>'+(her?"From him":"From "+esc(who))+'</h1><div class="card" onclick="show2(\'\')"><canvas id="cdo2" style="display:block;margin:0 auto"></canvas></div><button onclick="show2(\'\')">Back</button>';}
+  var wide=(window.innerWidth||758)>=600,all=panel==="all",max=all?99:wide?5:4,more=0,w=$("app").clientWidth-Math.round(base*2),cats,talk,days,pic,list,B,pc=pairSays(moodOf(l.mm),moodOf(l.mh));
   for(i=0;i<L.length;i++){if(L[i].d){any=true;}else{n++;}
-    r+='<tr id="v'+L[i].id+'" class="'+(L[i].d?"done":"")+'" onclick="love({id:'+L[i].id+',d:'+(L[i].d?"false":"true")+'})"><td class="b"><span class="box">'+(L[i].d?"X":"&nbsp;")+'</span></td><td class="t" dir="auto" style="white-space:normal">'+(L[i].due&&!L[i].d?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(L[i].t)+'</td></tr>';}
-  h+='<div class="card" style="padding:.4em .7em"><div class="lab">'+(her?"On his list":"To remember")+(n?", "+n+" to do":"")+'</div>'+(r?'<table class="tk">'+r+'</table>':'<p class="s" style="margin:.2em 0"><i>'+(her?"Nothing yet. Add the first one.":"All clear.")+'</i></p>')+(any?'<button onclick="love({clear:true})">Clear finished</button>':"")+'</div>';
-  h+='<div class="card"><div class="lab">'+(her?"A note for his screen":"Leave "+esc(who)+" a note")+'</div>'+(own?'<p class="s quote" dir="auto" style="margin:.2em 0">Now showing: '+esc(own)+'</p>':"")+'<input id="ln2" type="text" maxlength="120" dir="auto" placeholder="Write something sweet" style="margin-top:.3em"><button class="main" onclick="if($(\'ln2\').value){say(\'ln2\',\'note\');}">Put it up</button>'+(own?'<button onclick="love({note:\'\'})">Take it down</button>':"")+'</div>';
+    if(i>=max){more++;continue;}
+    r+='<tr id="v'+L[i].id+'" class="'+(L[i].d?"done":"")+'" onclick="love({id:'+L[i].id+',d:'+(L[i].d?"false":"true")+'})"><td class="b"><span class="box">'+(L[i].d?"X":"&nbsp;")+'</span></td><td class="t" dir="auto" style="white-space:normal">'+(L[i].due&&!L[i].d?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(all?L[i].t:clip(L[i].t,wide?(d?44:80):58))+'</td></tr>';}
+  list='<div class="card us2"><table><tr><td class="lab">'+(her?"On his list":"To remember")+(n?", "+n+" to do":"")+'</td><td class="lab" style="text-align:right">'+(any?'<u onclick="love({clear:true})">Clear finished</u> &nbsp;':"")+'<u id="addit" onclick="show2(\'add\')">Add</u></td></tr></table>'+(r?'<table class="tk">'+r+'</table>':'<p class="s" style="margin:.2em 0"><i>'+(her?"Nothing yet. Add the first one.":"All clear.")+'</i></p>')+(more?'<u class="s" onclick="show2(\'all\')">See '+more+' more</u>':"")+'</div>';
+  if(all){return'<h1>Everything to remember</h1>'+list+'<button onclick="show2(\'\')">Back</button>';}
+  cats='<canvas id="cus"></canvas>'+(pc?'<div class="mid xs"><i>'+pc+'</i></div>':"");
+  talk='<div class="card us2 blk mid"><div class="lab">'+(f?(her?"He ":esc(who)+" ")+f:her?"From him":"From "+esc(who))+'</div><div class="quote" dir="auto" style="font-size:'+(note.length>60?0.95:1.15)+'em;margin:.1em 0">'+(note?esc(note):her?"He has not left a note yet.":"No note yet.")+'</div><div class="xs">'+(got?plural(got,"heart")+" for you today":"No hearts yet today")+'</div></div>';
+  days='<div class="card us2 mid" id="met" onclick="show2(\'met\')" style="cursor:pointer">'+(z.a<0&&z.b<0?'<b class="sm">Count your days</b><div class="xs">Tap to add when you last met</div>':'<table style="table-layout:fixed"><tr>'+(z.a>=0?'<td><b style="font-size:1.5em;line-height:1">'+z.a+'</b><div class="xs">day'+(z.a===1?"":"s")+' since we met</div></td>':"")+(z.b>=0?'<td><b style="font-size:1.5em;line-height:1">'+z.b+'</b><div class="xs">day'+(z.b===1?"":"s")+' until we meet</div></td>':"")+'</tr></table>')+'</div>';
+  pic=d?'<div class="card us2" onclick="show2(\'pic\')" style="cursor:pointer"><div class="lab">'+(her?"He drew this":esc(who)+" drew this")+'</div><canvas id="cdo2" style="display:block;margin:.2em auto 0"></canvas></div>':"";
+  B=[["love({heart:true})","Heart"+(gave?" ("+gave+")":""),1],["show2('mood')","Mood"],["show2('draw')","Draw"],["show2('note')","Note"]];if(!her){B.push(["show2('busy')",D.busy?"Busy: on":"I am busy",D.busy]);}else{B.push(["show2('add')","Remind him"]);}
+  B='<table class="row5"><tr>'+B.map(function(q){return'<td'+(q[1].length>8?' style="width:'+(wide?24:28)+'%"':"")+'><button class="tri'+(q[2]?" main":"")+'" onclick="'+q[0]+'">'+q[1]+'</button></td>';}).join("")+'</tr></table>';
+  h="";
+  if(her&&D.free){e=D.free.until?" until "+hm(D.free.until):"";h+='<div class="card us2 mid sm" id="free" style="padding:.3em"><b>'+(D.free.busy?"He is "+(BUSY[D.free.what]||"busy")+e:"He is free"+(e||" for the rest of today"))+'</b> <span class="xs">'+(D.free.what?"(set by him)":"(his calendar)")+'</span></div>';}
+  if(!her&&D.busy){h+='<div class="card us2 mid xs" id="free" style="padding:.3em">'+esc(who)+' sees: <b>He is '+BUSY[D.busy.what]+(D.busy.until?" until "+hm(D.busy.until):"")+'</b></div>';}
+  if(wide){h+='<table class="cols"><tr><td style="width:47%">'+cats+'</td><td>'+talk+days+'</td></tr></table>'+B+(pic?'<table class="cols"><tr><td style="width:56%">'+list+'</td><td>'+pic+'</td></tr></table>':list);}
+  else{h=cats+h+talk+B+(pic?'<table class="cols"><tr><td style="width:55%">'+days+'</td><td>'+pic+'</td></tr></table>':days)+list;}
   // Canvases are painted after the page is built; this comment makes a change of mood or drawing count as a change.
   return h+'<!--'+[moodOf(l.mh),moodOf(l.mm),d].join("|")+'-->';
 };
+function done2(good,j){if(good){show2("");}else if($("smsg")){$("smsg").innerHTML=esc(j.error||"Not saved. Check the connection.");}}
 var BUSY={busy:"busy",work:"working",drive:"driving",pray:"praying",family:"with family",eat:"eating",gym:"exercising",sleep:"sleeping"},bw="busy";
 function setBusy(n){send({action:"busy",mins:n,what:bw},function(good,j){if(good){show2("");}else if($("smsg")){$("smsg").innerHTML=esc(j.error||"Not saved. Check the connection.");}});}
 function paintUs(){
-  var w=$("view").clientWidth,l=D.love;
-  if(panel==="draw"){padInit();}else if(panel==="mood"){faces();}else if(!panel){couple("cus",w,Math.round(base*6.6));if($("cdo2")){doodle("cdo2",Math.min(w-Math.round(base*2),560),D.role==="love"?l.dm:l.dh);}}
+  var l=D.love,wide=(window.innerWidth||758)>=600,c=$("cdo2"),q=$("cus"),str=D.role==="love"?l.dm:l.dh;
+  if(panel==="draw"){padInit();}else if(panel==="mood"){faces();}
+  if(q){couple("cus",Math.round(wide?$("view").clientWidth*0.46:$("view").clientWidth),Math.round(base*(wide?8:7)));}
+  if(c){c.style.width="10px";doodle("cdo2",Math.min(c.parentNode.clientWidth-Math.round(base*(panel?1.8:1)),panel?620:360),str);}
 }
 
 // ---- the shared family list ----
