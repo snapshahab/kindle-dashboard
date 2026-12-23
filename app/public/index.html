@@ -81,6 +81,7 @@ u{cursor:pointer}
 .rose input{border-color:#e58aa3;color:#5a1a30}
 .rose .box{border-color:#c93f69;color:#c93f69}
 .rose .tk td{border-color:#f3c3cf}
+.tri{width:100%;margin:0;padding:.4em .1em;white-space:nowrap}
 </style></head><body>
 <table id="tabs"><tr id="tr"></tr></table>
 <div id="ed"><input id="in" type="text" maxlength="120"><button id="save" class="main">Save</button><button id="cancel">Cancel</button></div>
@@ -105,6 +106,13 @@ function at(ms){var d=new Date(ms+198e5);return{ms:ms,y:d.getUTCFullYear(),m:d.g
 function now(){return at(new Date().getTime());}
 function dayN(n){return at(n*864e5-198e5+432e5);}
 function key(n){var t=dayN(n);return t.y+"-"+two(t.m+1)+"-"+two(t.d);}
+// Dates may be typed as 21-12-2026, 21/12/2026 or 2026-12-21; the Kindle has no date picker.
+function iso(v){
+  var m,d;v=String(v||"").replace(/^\s+|\s+$/g,"");if(!v){return"";}
+  if((m=/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{4})$/.exec(v))){v=m[3]+"-"+two(+m[2])+"-"+two(+m[1]);}
+  m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);if(!m){return v;}
+  d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));return d.getUTCMonth()===+m[2]-1?m[1]+"-"+two(+m[2])+"-"+two(+m[3]):"bad";
+}
 function serialOf(s){var p=s.split("-");return Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5);}
 function hm(ms){var t=at(ms);return(t.h%12||12)+":"+two(t.i)+(t.h<12?" AM":" PM");}
 function yday(t){return t.n-Math.round(Date.UTC(t.y,0,1)/864e5);}
@@ -264,22 +272,123 @@ function head(g,x,y,u,m,fill,line,side){
   g.strokeStyle="#000";g.lineWidth=3*u;ear(-1);ear(1);g.beginPath();g.arc(x,y,23*u,0,Math.PI*2,false);g.fillStyle=fill;g.fill();g.stroke();
   face(g,x,y,u,m,fill,line,side);
 }
-function kitty(g,x,y,u,side,fill,line,m){
-  function X(v){return x+side*v*u;}function Y(v){return y-v*u;}
-  g.strokeStyle="#000";g.lineWidth=9*u;g.beginPath();g.moveTo(X(-18),Y(6));g.quadraticCurveTo(X(-46),Y(4),X(-40),Y(32));g.stroke();
-  if(fill!=="#000"){g.strokeStyle=fill;g.lineWidth=4*u;g.stroke();}
-  g.strokeStyle="#000";g.lineWidth=3*u;g.beginPath();g.moveTo(X(-24),Y(1));g.quadraticCurveTo(X(-28),Y(46),X(0),Y(50));g.quadraticCurveTo(X(28),Y(46),X(24),Y(1));g.closePath();g.fillStyle=fill;g.fill();g.stroke();
-  g.strokeStyle=line;g.lineWidth=1.8*u;g.beginPath();g.moveTo(x,Y(3));g.lineTo(x,Y(16));g.stroke();
-  head(g,x,Y(62),u,m,fill,line,-side);
+// ---- two cats, one scene for every pair of moods ----
+function cuddle(g,cx,by,u,s,fill,line,m,o){
+  // cx is the middle of the cat, by the floor, s points towards the other cat, o says how it sits
+  var hy=62,hx=0,tilt=o.tilt||0,p=o.pose;
+  function shape(){g.fillStyle=fill;g.fill();g.strokeStyle="#000";g.lineWidth=3*u;g.stroke();}
+  function limb(a,b,c,d,e,f){
+    function go(){g.beginPath();g.moveTo(a*s*u,-b*u);g.quadraticCurveTo(c*s*u,-d*u,e*s*u,-f*u);g.stroke();}
+    g.strokeStyle=fill==="#000"?"#fff":"#000";g.lineWidth=11*u;go();g.strokeStyle=fill;g.lineWidth=fill==="#000"?9*u:6*u;go();
+  }
+  function tail(a,b,c,d,e,f){
+    g.beginPath();g.moveTo(-a*s*u,-b*u);g.quadraticCurveTo(-c*s*u,-d*u,-e*s*u,-f*u);g.strokeStyle="#000";g.lineWidth=9*u;g.stroke();if(fill!=="#000"){g.strokeStyle=fill;g.lineWidth=4*u;g.stroke();}
+  }
+  g.save();g.translate(cx,by-(o.lift||0)*u);g.rotate((o.lean||0)*s);
+  if(p==="curl"){hy=20;hx=15*s;g.beginPath();g.moveTo(-39*u,0);g.quadraticCurveTo(-44*u,-38*u,0,-38*u);g.quadraticCurveTo(44*u,-38*u,39*u,0);g.closePath();shape();tail(36,5,10,-3,-14,4);}
+  else if(p==="flop"){hy=21;hx=20*s;tail(36,8,58,8,54,26);g.beginPath();g.moveTo(-41*u,0);g.quadraticCurveTo(-46*u,-25*u,-14*u,-25*u);g.quadraticCurveTo(40*u,-27*u,41*u,0);g.closePath();shape();}
+  else if(p==="loaf"){hy=44;tail(28,5,52,2,46,16);g.beginPath();g.moveTo(-33*u,0);g.quadraticCurveTo(-37*u,-33*u,0,-34*u);g.quadraticCurveTo(37*u,-33*u,33*u,0);g.closePath();shape();}
+  else{
+    if(o.tail==="up"){tail(18,8,48,14,30,48);}else if(o.tail==="lash"){tail(18,6,52,2,40,24);tail(40,24,34,36,48,38);}else{tail(18,6,46,4,40,32);}
+    g.beginPath();g.moveTo(-24*u,-1*u);g.quadraticCurveTo(-28*u,-46*u,0,-50*u);g.quadraticCurveTo(28*u,-46*u,24*u,-1*u);g.closePath();shape();
+    g.strokeStyle=line;g.lineWidth=1.8*u;g.beginPath();g.moveTo(0,-3*u);g.lineTo(0,-15*u);g.stroke();
+  }
+  if(o.blanket){
+    var i,z=hx?s:1,bl=function(){g.beginPath();g.moveTo(-44*z*u,1*u);g.lineTo(-42*z*u,-20*u);g.quadraticCurveTo(-14*z*u,-44*u,(hx?0:42)*z*u,(hx?-30:-20)*u);g.lineTo((hx?-4:44)*z*u,1*u);g.closePath();};
+    g.save();bl();g.fillStyle="#fff";g.fill();g.clip();g.strokeStyle="#000";g.lineWidth=2.4*u;for(i=-80;i<60;i+=11){g.beginPath();g.moveTo(i*u,4*u);g.lineTo((i+34)*u,-44*u);g.stroke();}g.restore();
+    bl();g.lineWidth=3*u;g.strokeStyle="#000";g.stroke();
+  }
+  g.save();g.translate(hx*u,-hy*u);g.rotate(tilt*s);head(g,0,0,u,m,fill,line,-s);
+  if(o.hat){path(g,[-9*u,-21*u,9*u,-21*u,2*u,-44*u],1);g.fillStyle="#fff";g.fill();g.strokeStyle="#000";g.lineWidth=2.4*u;g.stroke();path(g,[-6*u,-28*u,6*u,-31*u]);g.stroke();disc(g,2*u,-45*u,3.4*u,"#000");}
+  g.restore();
+  if(o.arms==="up"){limb(-16,34,-34,44,-31,60);limb(16,34,34,44,31,60);}
+  else if(o.arms==="open"){limb(-17,32,-32,30,-38,42);limb(17,32,32,30,38,42);}
+  else if(o.arms==="round"){limb(14,34,30,38,44,30);}
+  else if(o.arms==="give"){limb(14,30,22,20,30,23);}
+  else if(o.arms==="cross"){g.strokeStyle=line;g.lineWidth=3.4*u;g.beginPath();g.moveTo(-15*u,-30*u);g.quadraticCurveTo(0,-20*u,14*u,-26*u);g.moveTo(15*u,-31*u);g.quadraticCurveTo(2*u,-22*u,-13*u,-24*u);g.stroke();}
+  g.restore();
+}
+function prop(g,k,x,y,u,s){
+  function L(p,w,c){var i,q=[];for(i=0;i<p.length;i+=2){q.push(x+p[i]*u,y-p[i+1]*u);}g.lineWidth=(w||2.4)*u;path(g,q,c);}
+  function box(p){L(p,2.6,1);g.fillStyle="#fff";g.fill();g.strokeStyle="#000";g.stroke();}
+  function steam(a){g.lineWidth=2*u;g.beginPath();g.moveTo(x+a*u,y-17*u);g.quadraticCurveTo(x+(a-4)*u,y-21*u,x+a*u,y-25*u);g.quadraticCurveTo(x+(a+4)*u,y-29*u,x+a*u,y-33*u);g.stroke();}
+  g.strokeStyle="#000";g.fillStyle="#000";
+  if(k==="soup"){box([-14,13,14,13,9,0,-9,0]);steam(-5);steam(5);}
+  else if(k==="tea"){box([-8,14,8,14,7,0,-7,0]);g.lineWidth=2.4*u;g.beginPath();g.arc(x+9*u,y-7*u,4*u,-1.5,1.5,false);g.stroke();steam(0);}
+  else if(k==="fish"){L([-16,3,16,3,11,-1,-11,-1],2.4,1);g.fill();g.beginPath();g.moveTo(x-12*u,y-9*u);g.quadraticCurveTo(x-2*u,y-18*u,x+7*u,y-9*u);g.quadraticCurveTo(x-2*u,y,x-12*u,y-9*u);g.fill();L([5,9,14,15,14,3],1,1);g.fill();disc(g,x-7*u,y-10.5*u,1.3*u,"#fff");}
+  else if(k==="flower"){L([0,0,0,20],2.6);g.stroke();[0,1,2,3,4].forEach(function(i){var a=i*Math.PI*0.4;disc(g,x+Math.cos(a)*5.4*u,y-(26+Math.sin(a)*5.4)*u,4.4*u,"#000");});disc(g,x,y-26*u,3.4*u,"#fff");L([0,8,8,13],2.4);g.stroke();}
+  else if(k==="hanky"){box([-11,15,10,17,12,2,-9,0]);L([-6,11,6,12],1.4);g.stroke();heart(g,x+1*u,y-7*u,3.4*u,"#000");}
+  else if(k==="letter"){box([-14,18,14,18,14,0,-14,0]);L([-14,18,0,8,14,18],2.2);g.stroke();heart(g,x,y-7*u,3.6*u,"#000");}
+  else if(k==="balloon"){g.lineWidth=1.8*u;g.beginPath();g.moveTo(x,y-18*u);g.quadraticCurveTo(x+6*u,y-40*u,x,y-62*u);g.stroke();disc(g,x,y-76*u,13*u,"#000");disc(g,x-4*u,y-80*u,3*u,"#fff");}
+  else if(k==="pot"){box([-20,20,20,20,16,0,-16,0]);L([-25,22,25,22],3.4);g.stroke();steam(-9);steam(0);steam(9);}
+  else if(k==="laptop"){box([-15,20,15,20,15,3,-15,3]);L([-20,1,20,1],4);g.stroke();heart(g,x,y-11*u,4*u,"#000");}
+  else if(k==="yarn"){disc(g,x,y-9*u,9*u,"#000");g.strokeStyle="#fff";g.lineWidth=1.6*u;g.beginPath();g.arc(x-3*u,y-9*u,8*u,-1,1,false);g.stroke();g.beginPath();g.arc(x+4*u,y-4*u,9*u,3,4.8,false);g.stroke();g.strokeStyle="#000";g.lineWidth=2*u;g.beginPath();g.moveTo(x+8*u,y-3*u);g.quadraticCurveTo(x+16*u,y+2*u,x+20*u,y-4*u);g.stroke();}
+  else if(k==="cup"){L([-6,7,6,9,5,-8,-5,-7],2.4,1);g.fillStyle="#fff";g.fill();g.stroke();}
+}
+var NEEDS={sick:"soup",tired:"tea",hungry:"fish",busy:"tea",grumpy:"flower",sad:"hanky",missing:"letter",excited:"balloon",silly:"yarn"};
+var WORN={sleepy:1,tired:1,sick:1,sad:1,grumpy:1};
+function sits(m,o){
+  // how a cat holds itself in its own mood, before it reacts to the other one
+  var P={happy:{tail:"up"},excited:{arms:"up",lift:9,tail:"up"},loved:{lean:0.1,tilt:0.14},missing:{tilt:-0.12},hug:{arms:"open"},call:{tilt:0.1},silly:{tilt:0.42,tail:"up",hat:1},sleepy:{pose:"curl"},tired:{pose:"flop",tilt:0.2},busy:{prop:"laptop"},hungry:{tilt:-0.06,tail:"up"},sad:{pose:"loaf",tilt:0.12},grumpy:{lean:-0.12,arms:"cross",tail:"lash"},sick:{pose:"loaf",blanket:1}}[m]||{},k,q={};
+  for(k in P){q[k]=P[k];}return q;
+}
+function reacts(q,m,other){
+  // what it does about the other one's mood
+  if(WORN[m]){if(other==="loved"||other==="hug"||other==="sad"||(m!=="grumpy"&&WORN[other]&&other!=="grumpy")){q.lean=(q.lean||0)*0.3+0.05;}return null;}
+  if(other==="hug"||(m==="hug"&&other!=="grumpy")){q.arms="round";q.lean=0.12;return null;}
+  if(other==="sleepy"){q.tilt=0.2;return"tuck";}
+  if(m==="busy"){return WORN[other]&&other!=="grumpy"?NEEDS[other]:null;}
+  if(m===other){return null;}
+  if(NEEDS[other]){if(!q.lift){q.arms="give";}q.lean=q.lean||0.05;return NEEDS[other];}
+  return null;
+}
+var SAME={happy:"Two very happy cats",excited:"Somebody stop these two",loved:"Completely smitten",missing:"Same moon, same wish",hug:"The longest hug",call:"Pick up already!",silly:"Double trouble",sleepy:"Good night, you two",tired:"Rest now, both of you",busy:"Two busy cats, one heart",hungry:"Biryani for two",sad:"A hard day, but together",grumpy:"Nobody is talking. Yet.",sick:"Blankets for everyone"};
+var CARE={sick:"Soup is on the way",tired:"Tea for the tired one",hungry:"Somebody brought fish",busy:"Tea for the busy one",grumpy:"Maybe a flower will help",sad:"Here, take this hanky",missing:"A letter, sealed with a heart",hug:"One hug, coming right up",call:"Ring ring, it is love",sleepy:"Shh, someone is sleeping",excited:"A balloon for the big news",silly:"Fine, let us play"};
+var CARING=["hug","sick","sad","sleepy","call","missing","tired","grumpy","hungry","busy","excited","silly"];
+function pairSays(a,b){
+  var i,k;if(!a&&!b){return"";}if(a===b){return SAME[a];}
+  if((a==="hug"&&b==="grumpy")||(b==="hug"&&a==="grumpy")){return CARE.grumpy;}
+  if((a==="busy"&&b==="grumpy")||(b==="busy"&&a==="grumpy")){return"Giving each other some space";}
+  if(WORN[a]&&WORN[b]){return a==="grumpy"||b==="grumpy"?"Handle with care today":"Both could use a cuddle";}
+  for(i=0;i<CARING.length;i++){k=CARING[i];if(a===k||b===k){return CARE[k];}}
+  return"All is well in cat land";
 }
 // The black cat is him, the white cat is her.
 function couple(id,w,h,dark){
-  var g=pen(id,w,h),u=Math.min(w/160,h/128),c=w/2,hc=D.role==="love"?"#d6336c":"#000",a=moodOf(D.love.mm),b=moodOf(D.love.mh);if(!g){return;}
-  if(dark){g.fillStyle="#fff";g.fillRect(0,0,w,h);}
-  kitty(g,c-26*u,h-4*u,u,1,"#000","#fff",a);kitty(g,c+26*u,h-4*u,u,-1,"#fff","#000",b);
-  heart(g,c,h-112*u,11*u,hc);
-  if(!b||b==="loved"||b==="happy"||b==="excited"){heart(g,c+17*u,h-120*u,5*u,hc);}
-  if(!a||a==="loved"||a==="happy"||a==="excited"){heart(g,c-17*u,h-119*u,4.4*u,hc);}
+  var g=pen(id,w,h);if(!g){return;}if(dark){g.fillStyle="#fff";g.fillRect(0,0,w,h);}
+  scene(g,w,h,moodOf(D.love.mm),moodOf(D.love.mh),D.role==="love"?"#d6336c":"#000");
+}
+function scene(g,w,h,a,b,hc){
+  var u=Math.min(w/198,h/130),c=w/2,by=h-4*u,A=sits(a),B=sits(b),ga=reacts(A,a,b),gb=reacts(B,b,a),d=27,i,x,mid=null,low={curl:1,flop:1},phone=a==="call"||b==="call",far=false;
+  if(low[A.pose]){d+=11;}if(low[B.pose]){d+=11;}
+  if(a==="grumpy"||b==="grumpy"){d=Math.max(d,34);}
+  if(a==="missing"&&b==="missing"){d=50;far=true;}
+  if(a==="grumpy"&&b==="grumpy"){d=42;}
+  if((a==="loved"&&b==="loved")||(a==="hug"&&b==="hug")){d=29;A.lean=B.lean=0.07;A.tilt=B.tilt=0.24;}
+  else if(A.arms==="round"||B.arms==="round"){d=Math.max(d,33);}
+  if(a==="hungry"&&b==="hungry"){d=43;mid="pot";}
+  if(a==="silly"&&b==="silly"){d=42;mid="yarn";}
+  if(a==="sleepy"&&b==="sleepy"){d=38;}
+  if(a==="excited"&&b==="excited"){A.lift=6;B.lift=15;d=36;}
+  if(ga==="tuck"){B.blanket=1;ga=null;}if(gb==="tuck"){A.blanket=1;gb=null;}
+  if((ga||gb)&&!far){d=Math.max(d,ga&&gb?46:39);}
+  if(A.prop||B.prop){d=Math.max(d,34);}
+  if(phone){A.arms=low[A.pose]?null:"give";B.arms=low[B.pose]?null:"give";d=Math.max(d,44);ga=gb=null;}
+  cuddle(g,c-d*u,by,u,1,"#000","#fff",a,A);cuddle(g,c+d*u,by,u,-1,"#fff","#000",b,B);
+  if(A.prop){prop(g,A.prop,c-(d+2)*u,by,u,1);}if(B.prop){prop(g,B.prop,c+(d+2)*u,by,u,-1);}
+  if(mid){prop(g,mid,c,by,u,1);}
+  if(ga){prop(g,ga,c-(gb?11:3)*u,by-(ga==="balloon"?8:0)*u,u,1);}
+  if(gb){prop(g,gb,c+(ga?11:3)*u,by-(gb==="balloon"?8:0)*u,u,-1);}
+  if(phone){x=(d-31)*u;prop(g,"cup",c-x,by-28*u,u,1);prop(g,"cup",c+x,by-28*u,u,-1);g.strokeStyle="#000";g.lineWidth=1.8*u;g.beginPath();g.moveTo(c-x+5*u,by-28*u);g.quadraticCurveTo(c,by-12*u,c+x-5*u,by-28*u);g.stroke();}
+  // the sky above them
+  if(a==="grumpy"&&b==="grumpy"){g.strokeStyle="#000";g.lineWidth=3*u;g.beginPath();for(i=0;i<=60;i++){g.lineTo(c+(Math.cos(i*0.55)*(5+i*0.16))*u,by-(104+Math.sin(i*0.55)*(4+i*0.07))*u);}g.stroke();path(g,[c+2*u,by-92*u,c-4*u,by-82*u,c+3*u,by-82*u,c-3*u,by-72*u]);g.stroke();}
+  else if(far){moon(g,c,by-104*u,14*u,0.18,"#000","#fff");g.strokeStyle="#000";g.lineWidth=2*u;g.beginPath();g.arc(c,by-104*u,14*u,0,6.3,false);g.stroke();for(i=0;i<3;i++){heart(g,c+(i-1)*15*u,by-(58+(i===1?7:0))*u,4.4*u,hc);}}
+  else if(a==="sleepy"&&b==="sleepy"){disc(g,c,by-92*u,19*u,"#000");disc(g,c+9*u,by-98*u,17*u,"#fff");[[-44,96],[38,106],[-26,116],[50,82]].forEach(function(q){disc(g,c+q[0]*u,by-q[1]*u,2.2*u,"#000");});heart(g,c,by-66*u,7*u,hc);}
+  else if(a==="excited"&&b==="excited"){for(i=0;i<16;i++){x=(i*37%150)-75;g.save();g.translate(c+x*u,by-(100+(i*23%26))*u);g.rotate(i);g.fillStyle="#000";g.fillRect(-1.6*u,-4*u,3.2*u,8*u);g.restore();}heart(g,c,by-104*u,9*u,hc);}
+  else if((a==="silly"||a==="happy")&&(b==="silly"||b==="happy")){heart(g,c,by-108*u,10*u,hc);[-1,1].forEach(function(k){x=c+k*24*u;disc(g,x,by-108*u,3.4*u,"#000");g.fillRect(x+2*u,by-122*u,2*u,14*u);g.fillRect(x+2*u,by-122*u,7*u,3*u);});}
+  else if((a==="grumpy"&&WORN[b])||(b==="grumpy"&&WORN[a])){heart(g,c,by-106*u,11*u,hc);g.strokeStyle="#fff";g.lineWidth=3*u;path(g,[c+1*u,by-117*u,c-4*u,by-109*u,c+4*u,by-103*u,c,by-92*u]);g.stroke();}
+  else if(a==="loved"&&b==="loved"){heart(g,c,by-110*u,13*u,hc);[[-26,112,5],[26,113,6],[-46,98,4],[47,97,4.6],[-14,124,3.4],[15,124,3]].forEach(function(q){heart(g,c+q[0]*u,by-q[1]*u,q[2]*u,hc);});}
+  else{heart(g,c,by-108*u,(a==="loved"||b==="loved"?12:9)*u,hc);if(a==="loved"||a==="hug"){heart(g,c-20*u,by-114*u,5*u,hc);}if(b==="loved"||b==="hug"){heart(g,c+20*u,by-114*u,5*u,hc);}}
 }
 
 // ---- doodles: strokes stored as a pen size and points on a 480 x 360 sheet ----
@@ -384,13 +493,13 @@ function mine(){
 function dueText(x,t){var n;if(!x.due){return"";}n=serialOf(x.due)-t.n;return n===0?"Today":n===1?"Tomorrow":n<0?"Overdue":dayN(serialOf(x.due)).d+" "+MONTHS[dayN(serialOf(x.due)).m].slice(0,3);}
 function sinceMet(t){var l=D.love,a=l.met?t.n-serialOf(l.met):-1,b=l.next?serialOf(l.next)-t.n:-1;return{a:a,b:b};}
 T.us=function(t,w,h,big){
-  var l=D.love,cw=Math.round(big?h*1.08:h*0.72),L=mine(),i,s="",n=0,q=l.note,who=l.name||"Your person",m=q?(big&&!l.dh?2:1):(big&&!l.dh?3:2),z=sinceMet(t),f=moodSays(l.mh),dw=l.dh?Math.round(Math.min(h*1.02,w*0.27)):0,meta=[],left=0;
+  var l=D.love,cw=Math.round(big?h*1.2:h*0.8),L=mine(),i,s="",n=0,q=l.note,who=nice(l.name||"your person"),m=q?(big&&!l.dh?2:1):(big&&!l.dh?3:2),z=sinceMet(t),f=moodSays(l.mh),dw=l.dh?Math.round(Math.min(h*1.02,w*0.27)):0,meta=[],left=0;
   if(!big){dw=0;}
   if(l.her){meta.push(plural(l.her,"heart")+" today");}
   if(z.b>=0){meta.push(z.b?plural(z.b,"day")+" until you meet":"You meet today!");}else if(z.a>=0){meta.push(z.a?plural(z.a,"day")+" since you met":"Together today");}
   for(i=0;i<L.length;i++){if(L[i].d){continue;}left++;if(n>=m){continue;}n++;s+='<tr><td class="b" id="u'+L[i].id+'" onclick="event.stopPropagation();love({id:'+L[i].id+',d:true})"><span class="box"'+(l.fresh?' style="border-color:#fff"':"")+'>&nbsp;</span></td><td class="t">'+(L[i].due?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(L[i].t)+'</td></tr>';}
   if(left>n){s+='<tr><td colspan="2" class="xs" style="font-size:.6em;border:0;padding:0">and '+(left-n)+' more to remember</td></tr>';}
-  return tile('<canvas id="ccup" style="position:absolute;left:0;top:0"></canvas>'+(dw?'<canvas id="cdoo" style="position:absolute;right:7px;top:'+Math.round((h-dw*0.75)/2)+'px"></canvas>':"")+'<div style="position:absolute;left:'+(cw+(big?12:8))+'px;right:'+(dw?dw+14:14)+'px;top:.12em"><div style="font-size:.78em;font-weight:bold;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(l.fresh?'<span class="pill" style="font-size:.8em">New</span> ':"")+esc(f?who+" "+f:"From "+who)+'</div>'+(meta.length?'<div class="xs">'+meta.join(", ")+'</div>':"")+
+  return tile('<canvas id="ccup" style="position:absolute;left:0;top:0"></canvas>'+(dw?'<canvas id="cdoo" style="position:absolute;right:7px;top:'+Math.round((h-dw*0.75)/2)+'px"></canvas>':"")+'<div style="position:absolute;left:'+(cw+(big?12:8))+'px;right:'+(dw?dw+14:14)+'px;top:.12em"><div style="font-size:'+(dw&&(who+f).length>(l.fresh?20:25)?".64":".78")+'em;font-weight:bold;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(l.fresh?'<span class="pill" style="font-size:.8em">New</span> ':"")+esc(f?who+" "+f:"From "+who)+'</div>'+(meta.length?'<div class="xs">'+meta.join(", ")+'</div>':"")+
     (q?'<div class="quote" style="max-height:2.44em;overflow:hidden;margin-top:.1em;font-size:'+(big?(dw?0.8:1.1):0.92)+'em">'+esc(clip(q,big?(dw?52:72):50))+'</div>':"")+(s?'<table class="tk us">'+s+'</table>':"")+(!q&&!s&&!l.dh?'<div class="sm" style="margin-top:.6em">'+(D.hasLove?"Nothing yet. Tap to send a heart.":"Give this person a code in Settings, and their notes will appear here.")+'</div>':"")+'</div>',to("Us"),function(){couple("ccup",cw,h,l.fresh);if(dw){doodle("cdoo",dw,l.dh);}},[h,l.fresh,moodOf(l.mh),moodOf(l.mm),l.dh].join("|"),l.fresh);
 };
 T.tasks=function(t,w,h,big){
@@ -398,7 +507,7 @@ T.tasks=function(t,w,h,big){
   for(i=0;i<3;i++){x=D.tasks[i];s+='<tr id="r'+i+'" class="'+(x.d?"done":"")+'"><td class="b" id="b'+i+'" onclick="tick('+i+')"><span class="box">'+(x.d?"X":"&nbsp;")+'</span></td><td class="t" id="t'+i+'" onclick="edit('+i+')">'+(x.t?esc(x.t):'<span class="empty">Tap to add a task</span>')+'</td></tr>';}
   return tile(s+'</table></div>');
 };
-T.cat=function(t,w,h){var m=mood(t),e=Math.round(h*0.2);return tile('<div style="height:6px"></div><canvas id="ccat"></canvas><div class="mid xs" style="padding-top:.35em"><b>'+m[1]+'</b></div>',null,function(){cat("ccat",w,h-e-14,m[0]);},m[0]);};
+T.cat=function(t,w,h){var m=mood(t),e=Math.round(h*0.2),f=moodOf(D.love.mm);return tile('<div style="height:6px"></div><canvas id="ccat"></canvas><div class="mid xs" style="padding-top:.35em"><b>'+m[1]+'</b></div>',function(){tab="Us";show();show2("mood");},function(){if(!f){cat("ccat",w,h-e-14,m[0]);return;}var g=pen("ccat",w,h-e-14),u,o=sits(f);if(g){u=Math.min(w/112,(h-e-14)/(o.hat?112:100));cuddle(g,w/2,h-e-16,u,-1,"#000","#fff",f,o);if(o.prop){prop(g,o.prop,w/2,h-e-16,u,1);}}},m[0]+f);};
 T.verse=function(t,w,h,big){
   var c=COUPLETS[t.n%COUPLETS.length],s=big?30:26,iw=Math.min(w-2*s-16,(h-30)*3.75);
   return tile('<canvas id="cv1" style="position:absolute;left:0;top:0"></canvas><canvas id="cv2" style="position:absolute;right:0;top:0"></canvas><img alt="Urdu couplet" src="'+c[0]+'" style="display:block;margin:2px auto 0;width:'+Math.round(iw)+'px"><div class="mid xs">'+c[1]+'</div>',to("Art"),function(){strip("cv1",s,h,t.n);strip("cv2",s,h,t.n);},t.n);
@@ -449,19 +558,21 @@ S.News=function(){
 };
 // ---- the page they share ----
 function love(o,after){o.action="love";send(o,after);}
-function say(id,k){var v=$(id).value,o={};if(k==="add"&&!v){$(id).focus();return;}o[k]=v;if(k==="add"&&$("ln3")){o.due=$("ln3").value;}love(o,function(good){if(good){if($(id)){$(id).value="";}if(k==="add"&&$("ln3")){$("ln3").value="";}}});}
+function say(id,k){var v=$(id).value,o={};if(k==="add"&&!v){$(id).focus();return;}o[k]=v;if(k==="add"&&$("ln3")){o.due=iso($("ln3").value);}love(o,function(good){if(good){if($(id)){$(id).value="";}if(k==="add"&&$("ln3")){$("ln3").value="";}}});}
 S.Us=function(t){
-  var l=D.love,her=D.role==="love",L=mine(),i,r="",any=false,n=0,got=her?l.him:l.her,gave=her?l.her:l.him,note=her?l.reply:l.note,own=her?l.note:l.reply,who=l.name||"your person",h,z=sinceMet(t),f=moodSays(her?l.mm:l.mh),d=her?l.dm:l.dh,e;
+  var l=D.love,her=D.role==="love",L=mine(),i,r="",any=false,n=0,got=her?l.him:l.her,gave=her?l.her:l.him,note=her?l.reply:l.note,own=her?l.note:l.reply,who=nice(l.name||"your person"),h,z=sinceMet(t),f=moodSays(her?l.mm:l.mh),d=her?l.dm:l.dh,e;
   if(panel==="draw"){return'<h1>Draw for '+(her?"him":esc(who))+'</h1><canvas id="cpad" style="display:block;border:3px solid"></canvas><button id="p1" class="main" onclick="thick(1)">Thin</button><button id="p2" onclick="thick(2)">Thick</button><button onclick="undo()">Undo</button><button onclick="undo(1)">Clear</button><div style="height:.4em"></div><button class="main" onclick="sendPad()">Send it</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
+  if(panel==="busy"){h='<h1>I am...</h1><div>';for(e in BUSY){if(BUSY.hasOwnProperty(e)){h+='<button id="w_'+e+'" class="'+(e===bw?"main":"")+'" onclick="bw=\''+e+'\';seen.view=0;draw()">'+nice(BUSY[e])+'</button>';}}
+    h+='</div><h2 style="margin-top:1.2em">For how long?</h2><div>'+[[30,"30 min"],[60,"1 hour"],[120,"2 hours"],[240,"4 hours"],[-1,"Until I turn it off"]].map(function(q){return'<button id="b_'+q[0]+'" onclick="setBusy('+q[0]+')">'+q[1]+'</button>';}).join("")+'</div><p class="s" style="margin-top:.8em">'+esc(who)+' will see this instead of what your calendar says. If you forget to turn it off, it ends after 12 hours.</p>'+(D.busy?'<button class="main" onclick="setBusy(0)">I am free again</button>':"")+'<button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';return h;}
   if(panel==="mood"){h='<h1>How are you feeling?</h1><div class="mid">';for(i=0;i<MOODS.length;i++){h+='<div id="mood_'+MOODS[i][0]+'" onclick="love({mood:\''+MOODS[i][0]+'\'});show2(\'\')" style="display:inline-block;width:24%;min-width:4.6em;margin-bottom:.5em;vertical-align:top;cursor:pointer"><canvas id="f'+i+'" style="display:block;margin:0 auto"></canvas><span class="sm">'+MOODS[i][1]+'</span></div>';}return h+'</div><button onclick="show2(\'\')">Cancel</button>';}
-  if(panel==="met"){return'<h1>Our days</h1><label for="ma">When did you last meet?</label><input id="ma" type="date" placeholder="2026-12-01" value="'+l.met+'"><label for="mb">When do you meet next? (optional)</label><input id="mb" type="date" placeholder="2027-01-31" value="'+l.next+'"><button class="main" onclick="love({met:$(\'ma\').value,next:$(\'mb\').value},function(g,j){if(g){show2(\'\');}else{$(\'smsg\').innerHTML=esc(j.error||\'Not saved\');}})">Save</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
-  h='<canvas id="cus"></canvas>';
-  if(her&&D.free){e=D.free.until?" until "+hm(D.free.until):"";h+='<div class="card mid" style="padding:.4em"><b>'+(D.free.busy?"He is busy"+e:"He is free"+(e||" for the rest of today"))+'</b><div class="xs">Going by his calendar</div></div>';}
+  if(panel==="met"){return'<h1>Our days</h1><label for="ma">When did you last meet?</label><input id="ma" type="date" placeholder="21-12-2026" value="'+l.met+'"><label for="mb">When do you meet next? (optional)</label><input id="mb" type="date" placeholder="31-01-2027" value="'+l.next+'"><button class="main" onclick="love({met:iso($(\'ma\').value),next:iso($(\'mb\').value)},function(g,j){if(g){show2(\'\');}else{$(\'smsg\').innerHTML=esc(j.error||\'Not saved\');}})">Save</button><button onclick="show2(\'\')">Cancel</button><div id="smsg"></div>';}
+  h='<canvas id="cus"></canvas>'+(pairSays(moodOf(l.mm),moodOf(l.mh))?'<div class="mid sm" style="margin:.2em 0 .5em"><i>'+pairSays(moodOf(l.mm),moodOf(l.mh))+'</i></div>':'');
+  if(her&&D.free){e=D.free.until?" until "+hm(D.free.until):"";h+='<div class="card mid" style="padding:.4em"><b>'+(D.free.busy?"He is "+(BUSY[D.free.what]||"busy")+e:"He is free"+(e||" for the rest of today"))+'</b><div class="xs">'+(D.free.what?"He set this himself":"Going by his calendar")+'</div></div>';}
   h+='<div class="card blk mid"><div class="lab">'+(f?(her?"He ":esc(who)+" ")+f:her?"From him":"From "+esc(who))+'</div><div class="quote" dir="auto" style="font-size:1.3em;margin:.1em 0 .2em">'+(note?esc(note):her?"He has not left a note yet.":"No note yet.")+'</div><div class="sm">'+(got?plural(got,"heart")+" for you today":"No hearts yet today")+'</div></div>';
-  h+='<button class="main" style="margin:0 0 .5em;width:100%" onclick="love({heart:true})">Send '+(her?"him":esc(who))+' a heart'+(gave?" ("+gave+" sent today)":"")+'</button><table style="margin-bottom:.6em"><tr><td style="width:50%;padding-right:.25em"><button style="width:100%;margin:0" onclick="show2(\'mood\')">My mood</button></td><td style="padding-left:.25em"><button style="width:100%;margin:0" onclick="show2(\'draw\')">Draw</button></td></tr></table>';
+  h+='<button class="main" style="margin:0 0 .5em;width:100%" onclick="love({heart:true})">Send '+(her?"him":esc(who))+' a heart'+(gave?" ("+gave+" sent today)":"")+'</button><table style="margin-bottom:.6em;table-layout:fixed"><tr><td style="padding-right:.25em"><button class="tri" onclick="show2(\'mood\')">My mood</button></td><td style="padding:0 .13em"><button class="tri" onclick="show2(\'draw\')">Draw</button></td>'+(her?"":'<td style="padding-left:.25em"><button class="tri'+(D.busy?" main":"")+'" onclick="show2(\'busy\')">'+(D.busy?"Busy: on":"I am busy")+'</button></td>')+'</tr></table>'+(!her&&D.busy?'<p class="s mid" style="margin:-.2em 0 .5em">'+esc(who)+' sees: He is '+BUSY[D.busy.what]+(D.busy.until?" until "+hm(D.busy.until):"")+'</p>':"")+'';
   h+='<div class="card mid" id="met" onclick="show2(\'met\')" style="padding:.4em;cursor:pointer">'+(z.a<0&&z.b<0?'<b>Count your days</b><div class="xs">Tap to add when you last met</div>':'<table><tr>'+(z.a>=0?'<td><b style="font-size:1.9em;line-height:1.1">'+z.a+'</b><div class="sm">day'+(z.a===1?"":"s")+' since we met</div></td>':"")+(z.b>=0?'<td><b style="font-size:1.9em;line-height:1.1">'+z.b+'</b><div class="sm">day'+(z.b===1?"":"s")+' until we meet</div></td>':"")+'</tr></table>')+'</div>';
   if(d){h+='<div class="card"><div class="lab">'+(her?"He drew this for you":esc(who)+" drew this for you")+'</div><canvas id="cdo2" style="display:block;margin:.3em auto 0"></canvas></div>';}
-  if(her){h+='<div class="card"><div class="lab">Something he should remember</div><input id="ln" type="text" maxlength="100" dir="auto" placeholder="Call Ammi, book tickets..." style="margin-top:.3em"><div class="lab" style="margin:.5em 0 .2em">By when? (optional)</div><input id="ln3" type="date"><button class="main" onclick="say(\'ln\',\'add\')">Add it</button></div>';}
+  if(her){h+='<div class="card"><div class="lab">Something he should remember</div><input id="ln" type="text" maxlength="100" dir="auto" placeholder="Call Ammi, book tickets..." style="margin-top:.3em"><div class="lab" style="margin:.5em 0 .2em">By when? (optional)</div><input id="ln3" type="date" placeholder="31-01-2027"><button class="main" onclick="say(\'ln\',\'add\')">Add it</button></div>';}
   for(i=0;i<L.length;i++){if(L[i].d){any=true;}else{n++;}
     r+='<tr id="v'+L[i].id+'" class="'+(L[i].d?"done":"")+'" onclick="love({id:'+L[i].id+',d:'+(L[i].d?"false":"true")+'})"><td class="b"><span class="box">'+(L[i].d?"X":"&nbsp;")+'</span></td><td class="t" dir="auto" style="white-space:normal">'+(L[i].due&&!L[i].d?'<b>'+dueText(L[i],t)+':</b> ':"")+esc(L[i].t)+'</td></tr>';}
   h+='<div class="card" style="padding:.4em .7em"><div class="lab">'+(her?"On his list":"To remember")+(n?", "+n+" to do":"")+'</div>'+(r?'<table class="tk">'+r+'</table>':'<p class="s" style="margin:.2em 0"><i>'+(her?"Nothing yet. Add the first one.":"All clear.")+'</i></p>')+(any?'<button onclick="love({clear:true})">Clear finished</button>':"")+'</div>';
@@ -469,9 +580,11 @@ S.Us=function(t){
   // Canvases are painted after the page is built; this comment makes a change of mood or drawing count as a change.
   return h+'<!--'+[moodOf(l.mh),moodOf(l.mm),d].join("|")+'-->';
 };
+var BUSY={busy:"busy",work:"working",drive:"driving",pray:"praying",family:"with family",eat:"eating",gym:"exercising",sleep:"sleeping"},bw="busy";
+function setBusy(n){send({action:"busy",mins:n,what:bw},function(good,j){if(good){show2("");}else if($("smsg")){$("smsg").innerHTML=esc(j.error||"Not saved. Check the connection.");}});}
 function paintUs(){
   var w=$("view").clientWidth,l=D.love;
-  if(panel==="draw"){padInit();}else if(panel==="mood"){faces();}else if(!panel){couple("cus",w,Math.round(base*6.2));if($("cdo2")){doodle("cdo2",Math.min(w-Math.round(base*2),560),D.role==="love"?l.dm:l.dh);}}
+  if(panel==="draw"){padInit();}else if(panel==="mood"){faces();}else if(!panel){couple("cus",w,Math.round(base*6.6));if($("cdo2")){doodle("cdo2",Math.min(w-Math.round(base*2),560),D.role==="love"?l.dm:l.dh);}}
 }
 
 // ---- the shared family list ----
@@ -513,7 +626,7 @@ function artScreen(t){var w=$("view").clientWidth-6,h=Math.round(Math.min(w*0.95
 S.Settings=function(){
   var h='<h1>Settings</h1><p class="s">Easier on your phone.</p>',i;
   h+='<label for="sc">Calendar link '+(D.hasCal?"(one is saved)":"(ICS)")+'</label><input id="sc" type="text" maxlength="600" autocapitalize="off" placeholder="'+(D.hasCal?"Leave empty to keep it, or type remove":"Paste the private ICS link")+'">';
-  h+='<label for="sn">Countdown name</label><input id="sn" type="text" maxlength="40" value="'+esc(D.count.t)+'"><label for="sd">Countdown date</label><input id="sd" type="date" placeholder="2027-01-31" value="'+esc(D.count.d)+'">';
+  h+='<label for="sn">Countdown name</label><input id="sn" type="text" maxlength="40" value="'+esc(D.count.t)+'"><label for="sd">Countdown date</label><input id="sd" type="date" placeholder="31-01-2027" value="'+esc(D.count.d)+'">';
   for(i=0;i<4;i++){h+='<label for="sh'+i+'">Habit '+(i+1)+'</label><input id="sh'+i+'" type="text" maxlength="24" value="'+esc(D.habits[i].n)+'">';}
   h+='<label for="sln">Her name</label><input id="sln" type="text" maxlength="20" value="'+esc(D.love.name)+'"><label for="slc">Her code '+(D.hasLove?"(set)":"(opens only the page you two share)")+'</label><input id="slc" type="text" maxlength="100" autocapitalize="off" autocomplete="off" placeholder="'+(D.hasLove?"Leave empty to keep it, or type remove":"At least 8 characters")+'">';
   h+='<label for="ss">Show her when you are free</label><select id="ss"><option value="1"'+(D.share?" selected":"")+'>Yes, busy or free only</option><option value=""'+(D.share?"":" selected")+'>No</option></select>';
@@ -525,13 +638,15 @@ S.Settings=function(){
 function saveSet(){
   var i,H=[];for(i=0;i<4;i++){H.push($("sh"+i).value);}
   $("smsg").innerHTML="Saving...";
-  send({action:"settings",cal:$("sc").value,countName:$("sn").value,countDate:$("sd").value,asr:$("sa").value,hj:+$("sj").value,family:$("sf").value,loveName:$("sln").value,loveCode:$("slc").value,share:!!$("ss").value,habits:H},function(good,j){
+  send({action:"settings",cal:$("sc").value,countName:$("sn").value,countDate:iso($("sd").value),asr:$("sa").value,hj:+$("sj").value,family:$("sf").value,loveName:$("sln").value,loveCode:$("slc").value,share:!!$("ss").value,habits:H},function(good,j){
     if(good){go("Home");sync();}else if($("smsg")){$("smsg").innerHTML=esc(j.error||"Not saved. Check the connection.");}});
 }
+function nice(n){return n.charAt(0).toUpperCase()+n.slice(1);}
+function tabName(k){var n=k==="Us"&&D.love&&D.love.name?nice(D.love.name.split(" ")[0]).slice(0,12):k;return n.length>6&&k==="Us"?'<span style="font-size:'+Math.max(0.7,9/n.length>1?1:9/n.length).toFixed(2)+'em">'+esc(n)+'</span>':esc(n);}
 function draw(){
   if(!D){return;}
   var t=now(),i,h="",v;
-  for(i=0;i<TABS.length;i++){h+='<td id="tab'+TABS[i]+'" class="'+(TABS[i]===tab?"on":"")+'" onclick="go(\''+TABS[i]+'\')">'+(TABS[i]==="Us"&&D.love&&D.love.name?esc(D.love.name.split(" ")[0].slice(0,9)):TABS[i])+'</td>';}
+  for(i=0;i<TABS.length;i++){h+='<td id="tab'+TABS[i]+'"'+(TABS[i]==="Us"&&D.love.name.length>6?' style="width:'+(D.love.name.split(" ")[0].length>8?18:16)+'%"':"")+' class="'+(TABS[i]===tab?"on":"")+'" onclick="go(\''+TABS[i]+'\')">'+tabName(TABS[i])+'</td>';}
   if(seen.tabs!==h){$("tr").innerHTML=h;seen.tabs=h;}
   if(tab==="Home"){home(t);return;}
   v=S[tab](t);

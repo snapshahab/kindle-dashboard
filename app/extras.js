@@ -109,6 +109,9 @@ export function busyUntil(meetings, now) {
 }
 const meetingsNow = async (state, now) => meetingsFrom(await cached('cal ' + state.cal, 5 * 60e3, () => grab(state.cal, 8e6, true)), now);
 export async function freeFor(state, now = Date.now()) {
+  // A status set by hand wins over the calendar, and shows even if calendar sharing is off.
+  const m = state.busy;
+  if (m && m.until > now) return { busy: true, until: m.open ? 0 : m.until, what: m.what };
   if (!state.cal || state.share === false) return null;
   try { return busyUntil(await meetingsNow(state, now), now); } catch { return null; }
 }

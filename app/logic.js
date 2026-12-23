@@ -18,9 +18,12 @@ const love = (s) => {
   return { name: l.name || '', note: l.note || '', reply: l.reply || '', items: l.items || [], fresh: !!l.fresh, her: n(l.her), him: n(l.him),
     met: l.met || '', next: l.next || '', dh: l.dh || '', dm: l.dm || '', mh: l.mh || null, mm: l.mm || null };
 };
+const DOING = ['busy', 'work', 'drive', 'pray', 'family', 'eat', 'gym', 'sleep'];
+// A status set by hand. An open-ended one hides its end time, but still runs out after 12 hours.
+export const busyNow = (s) => (s.busy && s.busy.until > Date.now() ? { what: s.busy.what, until: s.busy.open ? 0 : s.busy.until } : null);
 // The calendar link is a secret, so only say whether one is set.
 const view = (s) => ({ tasks: s.tasks, habits: s.habits, count: s.count, asr: s.asr, hj: s.hj || 0, hasCal: !!s.cal,
-  list: s.list || [], hasFamily: !!s.fcode, hasLove: !!s.lcode, share: s.share !== false, love: love(s), role: 'owner' });
+  list: s.list || [], hasFamily: !!s.fcode, hasLove: !!s.lcode, share: s.share !== false, love: love(s), busy: busyNow(s), role: 'owner' });
 const loveView = (s) => ({ role: 'love', love: love(s) });
 const familyView = (s) => ({ role: 'family', list: s.list || [] });
 const roleOf = (cookies, s) => { const c = cookieOf(cookies); return !c ? '' : same(c, s.session) ? 'owner' : s.fsession && same(c, s.fsession) ? 'family' : s.lsession && same(c, s.lsession) ? 'love' : ''; };
@@ -108,7 +111,7 @@ function step(cur, cookies, b) {
     if (typeof b.add === 'string') {
       const t = line(b.add, 100);
       if (!t) return { status: 400, body: { error: 'Write something first' } };
-      if (b.due && !isDate(b.due)) return { status: 400, body: { error: 'Write the date like 2027-01-31' } };
+      if (b.due && !isDate(b.due)) return { status: 400, body: { error: 'Write the date like 31-01-2027' } };
       if (l.items.length >= 30) return { status: 400, body: { error: 'That is a lot to remember! Clear the finished ones first.' } };
       l.id = (l.id || 0) + 1;
       l.items.push({ id: l.id, t, due: b.due || '', d: false });
@@ -125,7 +128,7 @@ function step(cur, cookies, b) {
       l[her ? 'dh' : 'dm'] = b.doodle;
       if (her && b.doodle) l.fresh = true;
     } else if (typeof b.met === 'string' && typeof b.next === 'string') {
-      if ((b.met && !isDate(b.met)) || (b.next && !isDate(b.next))) return { status: 400, body: { error: 'Write dates like 2027-01-31' } };
+      if ((b.met && !isDate(b.met)) || (b.next && !isDate(b.next))) return { status: 400, body: { error: 'Write the date like 31-01-2027' } };
       l.met = b.met; l.next = b.next;
     } else if (b.heart === true) {
       const k = her ? 'her' : 'him', h = l[k] && l[k].d === IST() ? l[k] : { d: IST(), n: 0 };
@@ -142,6 +145,12 @@ function step(cur, cookies, b) {
     if (typeof b.d === 'boolean') s.tasks[b.i].d = b.d;
     return { ...ok(s), save: s };
   }
+  if (b.action === 'busy') {
+    const n = Number(b.mins);
+    if (![0, 30, 60, 120, 240, -1].includes(n) || !DOING.includes(b.what || 'busy')) return { status: 400, body: { error: 'Pick one of the choices' } };
+    s.busy = n ? { what: b.what || 'busy', until: Date.now() + (n < 0 ? 720 : n) * 6e4, open: n < 0 } : null;
+    return { ...ok(s), save: s };
+  }
   if (b.action === 'habit' && [0, 1, 2, 3].includes(b.i) && isDate(b.day) && Math.abs(Date.now() - Date.parse(b.day)) < 9 * 864e5) {
     const h = s.habits[b.i], days = h.days.filter((d) => d !== b.day);
     if (b.on) days.push(b.day);
@@ -154,7 +163,7 @@ function step(cur, cookies, b) {
       if (u === null) return { status: 400, body: { error: 'That is not a Google, Outlook or iCloud calendar link' } };
       s.cal = u;
     }
-    if (b.countDate && !isDate(b.countDate)) return { status: 400, body: { error: 'Write the date like 2027-01-31' } };
+    if (b.countDate && !isDate(b.countDate)) return { status: 400, body: { error: 'Write the date like 31-01-2027' } };
     const taken = (c, skip) => same(hash(c, s.salt), s.code) || (skip !== 'f' && s.fcode && same(hash(c, s.fsalt), s.fcode)) || (skip !== 'l' && s.lcode && same(hash(c, s.lsalt), s.lcode));
     const hers = typeof b.loveCode === 'string' ? b.loveCode.trim().toLowerCase() : '';
     if (hers === 'remove') { s.lcode = s.lsalt = s.lsession = ''; } else if (hers) {
