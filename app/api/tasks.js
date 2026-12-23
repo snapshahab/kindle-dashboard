@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from '@vercel/blob';
 import { handle } from '../logic.js';
 import { extras } from '../extras.js';
 
@@ -11,11 +11,20 @@ const flood = (ip) => {
 };
 
 const PATH = 'state.json';
-const store = {
-  async read() {
+// get() returns a weak version tag (W/"...") once the file is big enough to be compressed, and
+// a save with a weak tag is always refused. So the tag for saving comes from head() instead.
+const bare = (e) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
+const storeAt = (PATH) => ({
+  async read(forWrite) {
+    let tag = '';
+    if (forWrite) {
+      try { tag = (await head(PATH)).etag; } catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
+    }
     const r = await get(PATH, { access: 'private', useCache: false });
     if (!r) return null;
-    return { state: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag };
+    const state = JSON.parse(await new Response(r.stream).text());
+    if (forWrite && bare(tag) !== bare(r.blob.etag)) console.warn('version tags differ', tag, r.blob.etag);
+    return { state, etag: tag || r.blob.etag };
   },
   async write(state, etag) {
     const opts = { access: 'private', addRandomSuffix: false, contentType: 'application/json' };
@@ -23,11 +32,24 @@ const store = {
     if (etag) { opts.allowOverwrite = true; opts.ifMatch = etag; }
     try { await put(PATH, JSON.stringify(state), opts); }
     catch (e) {
-      if (e instanceof BlobPreconditionFailedError || /already exists/i.test(e.message)) throw { conflict: true };
+      if (e instanceof BlobPreconditionFailedError || /already exists/i.test(e.message)) { console.warn('save refused', e.message); throw { conflict: true }; }
       throw e;
     }
   },
-};
+});
+const store = storeAt(PATH);
+
+// TEMPORARY: proves that repeated saves of a large file work on the real storage.
+let probe;
+const tryProbe = () => (probe ||= (async () => {
+  const s = storeAt('probe.json'), out = [];
+  for (let i = 0; i < 3; i++) {
+    const cur = await s.read(true);
+    await s.write({ i, at: Date.now(), pad: 'some words to compress '.repeat(200) }, cur ? cur.etag : null);
+    out.push((await s.read()).state.i === i);
+  }
+  return out;
+})().catch((e) => 'failed: ' + (e.conflict ? 'conflict' : e.message)));
 
 // Setup check: says only whether storage works. One read per server start, so it cannot use up the quota.
 let health;
@@ -40,6 +62,7 @@ export default async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   try {
+    if (req.method === 'GET' && req.query?.check === 'save') return res.status(200).json({ saves: await tryProbe() });
     if (req.method === 'GET' && req.query?.check) return res.status(200).json({ storage: await check() });
     if (req.method === 'POST' && !/(?:^|; ?)kd=/.test(req.headers.cookie || '') && flood(req.headers['x-real-ip'] || '?')) return res.status(429).json({ error: 'Too many tries. Wait 10 minutes.' });
     const r = await handle(store, { method: req.method, cookies: req.headers.cookie, csrf: req.headers['x-kd'] === '1', body: req.body });

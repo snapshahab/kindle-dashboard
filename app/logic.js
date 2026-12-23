@@ -41,7 +41,7 @@ export async function handle(store, { method, cookies, csrf, body }) {
   if (!csrf) return { status: 403, body: { error: 'Refused' } };
   if (body?.action !== 'setup' && body?.action !== 'login' && !cookieOf(cookies)) return { status: 401, body: { need: 'login' } };
   for (let i = 0; i < 4; i++) {
-    const cur = await store.read();
+    const cur = await store.read(true);
     const r = step(cur, cookies, body || {});
     if (!r.save) return r;
     try { await store.write(r.save, cur ? cur.etag : null); delete r.save; return r; }
