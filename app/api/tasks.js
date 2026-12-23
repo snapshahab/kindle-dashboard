@@ -39,18 +39,6 @@ const storeAt = (PATH) => ({
 });
 const store = storeAt(PATH);
 
-// TEMPORARY: proves that repeated saves of a large file work on the real storage.
-let probe;
-const tryProbe = () => (probe ||= (async () => {
-  const s = storeAt('probe.json'), out = [];
-  for (let i = 0; i < 3; i++) {
-    const cur = await s.read(true);
-    await s.write({ i, at: Date.now(), pad: 'some words to compress '.repeat(200) }, cur ? cur.etag : null);
-    out.push((await s.read()).state.i === i);
-  }
-  return out;
-})().catch((e) => 'failed: ' + (e.conflict ? 'conflict' : e.message)));
-
 // Setup check: says only whether storage works. One read per server start, so it cannot use up the quota.
 let health;
 const check = () => (health ||= store.read().then(() => 'ok', (e) => {
@@ -62,7 +50,6 @@ export default async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   try {
-    if (req.method === 'GET' && req.query?.check === 'save') return res.status(200).json({ saves: await tryProbe() });
     if (req.method === 'GET' && req.query?.check) return res.status(200).json({ storage: await check() });
     if (req.method === 'POST' && !/(?:^|; ?)kd=/.test(req.headers.cookie || '') && flood(req.headers['x-real-ip'] || '?')) return res.status(429).json({ error: 'Too many tries. Wait 10 minutes.' });
     const r = await handle(store, { method: req.method, cookies: req.headers.cookie, csrf: req.headers['x-kd'] === '1', body: req.body });
