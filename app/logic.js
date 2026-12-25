@@ -1,5 +1,6 @@
 // Core logic, kept separate from storage so it can be tested locally.
 import { calendarUrl } from './extras.js';
+import { mark } from './learn.js';
 import { moodOf, moodSays, pairSays } from './draw.js';
 import * as webpush from 'web-push';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -67,6 +68,7 @@ export async function handle(store, { method, cookies, csrf, body }) {
   for (let i = 0; i < 4; i++) {
     const cur = await store.read(true);
     const r = step(cur, cookies, body || {});
+    if (r.learn) { r.learnState = r.save || cur.state; delete r.learn; }
     if (!r.save) return r;
     try { await store.write(r.save, cur ? cur.etag : null); if (r.notify) r.push = r.save.push; delete r.save; return r; }
     catch (e) { if (!e.conflict) throw e; }
@@ -192,6 +194,11 @@ function step(cur, cookies, b) {
     if (typeof b.t === 'string') s.tasks[b.i].t = b.t.trim().slice(0, 120);
     if (typeof b.d === 'boolean') s.tasks[b.i].d = b.d;
     return { ...ok(s), save: s };
+  }
+  if (b.action === 'learn') {
+    const done = mark(s, b.k, b.id, b.know === true);
+    if (done === null) return { status: 400, body: { error: 'Bad request' } };
+    return done ? { ...ok(s), save: s, learn: true } : { ...ok(s), learn: true };
   }
   if (b.action === 'busy') {
     const n = Number(b.mins);
